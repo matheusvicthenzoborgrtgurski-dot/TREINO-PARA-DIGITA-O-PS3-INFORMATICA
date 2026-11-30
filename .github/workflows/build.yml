@@ -89,8 +89,7 @@ jobs:
                               (const Bytef *)input, sizeof(input)) == Z_OK ? 0 : 1;
           }
           EOF
-          ppu-gcc -I"$Z_INC" "$RUNNER_TEMP/zlib_probe.c" \\
-            -L"$PS3DEV/portlibs/ppu/lib" -lz -o "$RUNNER_TEMP/zlib_probe.elf"
+          ppu-gcc -I"$Z_INC" "$RUNNER_TEMP/zlib_probe.c" -L"$PS3DEV/portlibs/ppu/lib" -lz -o "$RUNNER_TEMP/zlib_probe.elf"
           echo "zlib PPU probe compiled successfully."
 
           echo "Checking PPU libpng headers and link..."
@@ -107,9 +106,7 @@ jobs:
               return png_access_version_number() == 0 ? 1 : 0;
           }
           EOF
-          ppu-gcc -I"$PNG_INC" "$RUNNER_TEMP/png_probe.c" \\
-            -L"$PS3DEV/portlibs/ppu/lib" -lpng -lz \\
-            -o "$RUNNER_TEMP/png_probe.elf"
+          ppu-gcc -I"$PNG_INC" "$RUNNER_TEMP/png_probe.c" -L"$PS3DEV/portlibs/ppu/lib" -lpng -lz -o "$RUNNER_TEMP/png_probe.elf"
           echo "libpng PPU probe compiled and linked successfully."
 
           echo "Checking optional PS3 PNGDEC header..."
@@ -119,8 +116,7 @@ jobs:
           #include <pngdec/pngdec.h>
           int main(void) { return 0; }
           EOF
-            ppu-gcc -I"$PS3DEV/ppu/include" -c "$RUNNER_TEMP/pngdec_probe.c" \\
-              -o "$RUNNER_TEMP/pngdec_probe.o"
+            ppu-gcc -I"$PS3DEV/ppu/include" -c "$RUNNER_TEMP/pngdec_probe.c" -o "$RUNNER_TEMP/pngdec_probe.o"
             echo "PNGDEC header compile probe succeeded (no link assumed)."
           else
             echo "PNGDEC header not present; app will use PPU libpng instead."
