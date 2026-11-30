@@ -15,7 +15,7 @@ SFOXML := data/sfo.xml
 BUILDDIR := build
 
 OFILES := source/main.o source/fb.o source/font.o
-CFLAGS = -O2 -g -Wall -Wextra -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC) -I$(PORTLIBS)/include
+CFLAGS = -O2 -g -Wall -Wextra -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC) -I$(PORTLIBS)/include -I$(PORTLIBS)/include/freetype2
 LDFLAGS = $(MACHDEP) $(LIBPSL1GHT_LIB) -L$(PORTLIBS)/lib -Wl,-Map,$(TARGET).map
 LIBS := -lfreetype -lz -lgcm_sys -lrsx -lsysutil -lio -lrt -llv2 -lm
 

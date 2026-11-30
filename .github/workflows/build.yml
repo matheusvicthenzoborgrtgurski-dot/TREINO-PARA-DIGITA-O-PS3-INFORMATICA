@@ -43,16 +43,36 @@ jobs:
           export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PATH"
           echo "PS3DEV=$PS3DEV"
           echo "PPU compiler: $(command -v ppu-gcc || true)"
+          FT_INC="$PS3DEV/portlibs/ppu/include"
+          FT_LIB="$PS3DEV/portlibs/ppu/lib/libfreetype.a"
+          echo "Checking complete PPU FreeType headers and library..."
           for path in \
-            "$PS3DEV/portlibs/ppu/include/ft2build.h" \
-            "$PS3DEV/portlibs/ppu/lib/libfreetype.a" \
-            "$PS3DEV/portlibs/ppu/include/png.h" \
-            "$PS3DEV/portlibs/ppu/lib/libpng.a" \
-            "$PS3DEV/ppu/include/pngdec/pngdec.h"; do
+            "$FT_INC/ft2build.h" \
+            "$FT_INC/freetype2/freetype/config/ftheader.h" \
+            "$FT_INC/freetype2/freetype/freetype.h" \
+            "$FT_LIB" \
+            "$PS3DEV/portlibs/ppu/lib/libz.a"; do
             if [ -e "$path" ]; then echo "FOUND: $path"; else echo "MISSING: $path"; fi
           done
-          echo "Matching SDK files (limited):"
-          find "$PS3DEV" -type f \( -name ft2build.h -o -name 'libfreetype*.a' -o -name pngdec.h \) -print | head -n 40 || true
+          test -f "$FT_INC/ft2build.h"
+          test -f "$FT_INC/freetype2/freetype/config/ftheader.h"
+          test -f "$FT_INC/freetype2/freetype/freetype.h"
+          test -f "$FT_LIB"
+          echo "Checking PPU FreeType include/link..."
+          cat > "$RUNNER_TEMP/freetype_probe.c" <<'EOF'
+          #include <ft2build.h>
+          #include FT_FREETYPE_H
+          int main(void) {
+              FT_Library library = 0;
+              FT_Error error = FT_Init_FreeType(&library);
+              if (!error) FT_Done_FreeType(library);
+              return error;
+          }
+          EOF
+          ppu-gcc -I"$FT_INC" -I"$FT_INC/freetype2" \
+            "$RUNNER_TEMP/freetype_probe.c" -L"$PS3DEV/portlibs/ppu/lib" \
+            -lfreetype -lz -o "$RUNNER_TEMP/freetype_probe.elf"
+          echo "FreeType PPU probe compiled successfully."
       - name: Generate XMB icon
         run: |
           python3 -m pip install --user pillow
