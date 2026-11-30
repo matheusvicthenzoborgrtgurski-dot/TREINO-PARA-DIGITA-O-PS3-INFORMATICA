@@ -110,7 +110,8 @@ static void draw(int n){
   keyrow(p,110,350,"A S D F G H J K L",3);
   txt(p,78,420,3,0x00F3F6FF,"FILEIRA INFERIOR");
   keyrow(p,170,470,"Z X C V B N M",3);
-  txt(p,78,540,2,0x005BE3A4,"INDICADORES EM F E J / POLEGARES NO ESPACO");
+  txt(p,78,530,2,0x005BE3A4,"INDICADORES EM F E J / POLEGARES NO ESPACO");
+  txt(p,78,565,2,0x008A9AB5,"TECLA CEDILHA E ACENTOS: ABNT2");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
  }else if(page==3){
   txt(p,52,38,4,0x00F3F6FF,"TREINO LIVRE");
@@ -152,7 +153,7 @@ static void poll_kb(void){
  }else if(c==0x1B){page=0;}
  else if(c==8||c==127){if(page==3&&typed_len)typed[--typed_len]=0;}
  else if(c==13){if(page==3){typed_len=0;typed[0]=0;}}
- else if(c>=32&&c<127&&page==3&&typed_len<90){if(c==lesson_text[typed_len]){hits++;xp+=5;}else mistakes++;typed[typed_len++]=(char)c;typed[typed_len]=0;}
+ else if(c>=32&&c<127&&page==3&&typed_len<90){if(typed_len<(int)(sizeof(lesson_text)-1)&&c==lesson_text[typed_len]){hits++;xp+=5;}else mistakes++;typed[typed_len++]=(char)c;typed[typed_len]=0;}
  }}
 }
 int main(void){
