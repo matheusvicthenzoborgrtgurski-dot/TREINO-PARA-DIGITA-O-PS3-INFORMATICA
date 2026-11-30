@@ -37,6 +37,20 @@ jobs:
           tar xzf "$ARCHIVE" -C "$RUNNER_TEMP/ps3sdk"
           echo "PS3DEV=$RUNNER_TEMP/ps3sdk/ps3dev" >> "$GITHUB_ENV"
           echo "PSL1GHT=$RUNNER_TEMP/ps3sdk/ps3dev" >> "$GITHUB_ENV"
+      - name: Generate XMB icon
+        run: |
+          python3 -m pip install --user pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          image = Image.new("RGB", (320, 176), (8, 10, 24))
+          draw = ImageDraw.Draw(image)
+          draw.rectangle((0, 0, 319, 7), fill=(155, 98, 255))
+          draw.rectangle((18, 24, 302, 151), outline=(0, 215, 255), width=2)
+          draw.text((34, 48), "TYPING", fill=(245, 246, 255))
+          draw.text((34, 82), "MASTER", fill=(0, 215, 255))
+          draw.text((34, 125), "PS3  /  ABNT2", fill=(145, 160, 190))
+          image.save("data/ICON0.PNG")
+          PY
       - name: Build and package
         run: make -j"$(nproc)" dist
       - name: Inspect package
