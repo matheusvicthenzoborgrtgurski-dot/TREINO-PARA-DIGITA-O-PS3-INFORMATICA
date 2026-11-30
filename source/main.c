@@ -62,7 +62,7 @@ static const unsigned char FONT_GLYPHS[][7] = {
 #define GLYPH_H 7
 #define GLYPH_ADV 6
 static int sw=1280,sh=720,page=0,selected=0;
-static char typed[96]; static int typed_len=0,keyboard_ok=0;
+static char typed[256]; static int typed_len=0,keyboard_ok=0;
 static unsigned int hits=0,mistakes=0,xp=0;
 static const char lesson_text[]="ASDF JKL ASDF JKL";
 
@@ -76,6 +76,31 @@ static void txt(u32*p,int x,int y,int z,u32 c,const char*s){
  if(!FONT_INDEX[g]){x+=GLYPH_ADV*z;continue;}
  for(j=0;j<7;j++)for(k=0;k<5;k++)if(FONT_GLYPHS[g][j]&(1<<(4-k)))rect(p,x+k*z,y+j*z,z,z,c);
  x+=GLYPH_ADV*z;}
+}
+/* Draw wrapped text and keep the newest lines visible inside the TV panel. */
+static void txt_wrap_scroll(u32*p,int x,int y,int z,u32 color,const char*s,int max_width,int max_lines){
+ int i,j,k,g,line=0,col=0,first,total=1;
+ int adv=GLYPH_ADV*z, line_h=10*z, max_cols=max_width/adv;
+ if(max_cols<1)max_cols=1;
+ for(i=0;s[i];i++){
+  if(s[i]=='\\n'){line++;col=0;total=line+1;continue;}
+  if(col>=max_cols){line++;col=0;total=line+1;}
+  col++;
+ }
+ first=total-max_lines;if(first<0)first=0;
+ line=0;col=0;
+ for(i=0;s[i];i++){
+  if(s[i]=='\\n'){line++;col=0;continue;}
+  if(col>=max_cols){line++;col=0;}
+  if(line>=first && line<first+max_lines){
+   char ch=(char)toupper((unsigned char)s[i]);
+   for(g=0;FONT_INDEX[g];g++)if(FONT_INDEX[g]==ch)break;
+   if(FONT_INDEX[g])for(j=0;j<7;j++)for(k=0;k<5;k++)
+    if(FONT_GLYPHS[g][j]&(1<<(4-k)))
+     rect(p,x+col*adv+k*z,y+(line-first)*line_h+j*z,z,z,color);
+  }
+  col++;
+ }
 }
 static void panel(u32*p,int x,int y,int w,int h,int active){
  rect(p,x,y,w,h,active?0x00263855:0x00131E31);rect(p,x,y,w,3,active?0x0000D7FF:0x0033445D);
@@ -119,10 +144,10 @@ static void draw(int n){
   panel(p,52,155,sw-104,390,0);
   txt(p,86,195,3,0x00F3F6FF,lesson_text);
   txt(p,86,275,2,0x008A9AB5,"SUA DIGITACAO:");
-  txt(p,86,322,3,0x005BE3A4,typed);
+  txt_wrap_scroll(p,86,322,3,0x005BE3A4,typed,sw-190,6);
   { char st[72]; snprintf(st,sizeof(st),"ACERTOS %u  ERROS %u  XP %u",hits,mistakes,xp); txt(p,86,365,2,0x0000D7FF,st); }
   txt(p,86,425,2,0x00FFB45C,"USE O TECLADO FISICO PARA PRATICAR");
-  txt(p,86,470,1,0x008A9AB5,"BACKSPACE APAGA. ENTER REINICIA. ESC VOLTA.");
+  txt(p,86,470,1,0x008A9AB5,"BACKSPACE APAGA. ENTER REINICIA. ESC VOLTA. TEXTO ROLA AUTOMATICAMENTE.");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
  }else{
   txt(p,52,38,4,0x00F3F6FF,"DESAFIOS");
@@ -153,7 +178,7 @@ static void poll_kb(void){
  }else if(c==0x1B){page=0;}
  else if(c==8||c==127){if(page==3&&typed_len)typed[--typed_len]=0;}
  else if(c==13){if(page==3){typed_len=0;typed[0]=0;}}
- else if(c>=32&&c<127&&page==3&&typed_len<90){if(typed_len<(int)(sizeof(lesson_text)-1)&&c==lesson_text[typed_len]){hits++;xp+=5;}else mistakes++;typed[typed_len++]=(char)c;typed[typed_len]=0;}
+ else if(c>=32&&c<127&&page==3&&typed_len<250){if(typed_len<(int)(sizeof(lesson_text)-1)&&c==lesson_text[typed_len]){hits++;xp+=5;}else mistakes++;typed[typed_len++]=(char)c;typed[typed_len]=0;}
  }}
 }
 int main(void){
