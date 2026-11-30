@@ -91,12 +91,12 @@ static void draw(int n){
   rect(p,54,139,sw-108,2,0x0033445D);txt(p,58,164,2,0x008A9AB5,"SEU TREINAMENTO COMeca AQUI");
   for(i=0;i<4;i++){panel(p,54,y+i*105,sw-108,86,i==selected);txt(p,82,y+18+i*105,3,i==selected?0x0000D7FF:0x00F3F6FF,names[i]);txt(p,82,y+53+i*105,1,0x008A9AB5,sub[i]);}
   panel(p,sw-320,42,265,72,0);txt(p,sw-296,58,2,0x005BE3A4,keyboard_ok?"TECLADO OK":"TECLADO OFF");txt(p,sw-296,86,1,0x008A9AB5,"USB / BLUETOOTH");
-  txt(p,58,sh-45,1,0x008A9AB5,"D-PAD: NAVEGAR   X: SELECIONAR   START: SAIR");
+  txt(p,58,sh-45,1,0x008A9AB5,"W/S OU D-PAD: NAVEGAR   ENTER/X: SELECIONAR   START: SAIR");
  }else if(page==1){
   txt(p,52,38,4,0x00F3F6FF,"ACADEMIA DE DIGITACAO");txt(p,55,88,2,0x0000D7FF,"AULA 01 / POSICAO INICIAL");
-  panel(p,48,140,sw-96,470,0);txt(p,78,174,3,0x00F3F6FF,"FILEIRA CENTRAL");
-  txt(p,80,224,2,0x0000D7FF,"ASDF   JKL");keyrow(p,140,300,"QWERTYUIOP",4);keyrow(p,164,340,"ASDFGHJKL",4);keyrow(p,188,380,"ZXCVBNM",4);
-  txt(p,80,488,2,0x005BE3A4,"INDICADORES NAS TECLAS F E J");txt(p,80,528,2,0x008A9AB5,"MAOS RELAXADAS, PULSOS RETOS");txt(p,80,563,2,0x008A9AB5,"VOLTE SEMPRE A FILEIRA CENTRAL");
+  panel(p,48,140,sw-96,470,0);txt(p,78,174,3,0x00F3F6FF,"TECLADO ABNT2 - POSICAO INICIAL");
+  txt(p,80,224,2,0x0000D7FF,"MAO ESQ.: A S D F  |  MAO DIR.: J K L");keyrow(p,140,300,"Q W E R T Y U I O P",4);keyrow(p,164,340,"A S D F G H J K L Ç",4);keyrow(p,188,380,"Z X C V B N M",4);
+  txt(p,80,488,2,0x005BE3A4,"INDICADORES: F E J  |  POLEGARES: ESPACO");txt(p,80,528,2,0x008A9AB5,"ABNT2: PRATIQUE TAMBEM Ç E ACENTOS");txt(p,80,563,2,0x008A9AB5,"USE OS DEDOS SEM OLHAR PARA O TECLADO");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
  }else if(page==2){
   txt(p,52,38,4,0x00F3F6FF,"TREINO LIVRE");txt(p,55,91,2,0x0000D7FF,"DIGITE A SEQUENCIA ABAIXO");
@@ -122,8 +122,16 @@ static void poll_kb(void){
  if(ioKbGetInfo(&info)!=0)return;keyboard_ok=info.connected>0;
  for(port=0;port<MAX_KB_PORT_NUM;port++){KbData d;int k;if(!info.status[port])continue;memset(&d,0,sizeof(d));if(ioKbRead(port,&d)!=0)continue;
  for(k=0;k<d.nb_keycode&&k<MAX_KEYCODES;k++){u16 c=d.keycode[k];if(!c)continue;
- if(c==0x1B){if(page)page=0;}else if(c==8||c==127){if(typed_len)typed[--typed_len]=0;}
- else if(c==13){typed_len=0;typed[0]=0;}else if(c>=32&&c<127&&page==2&&typed_len<90){typed[typed_len++]=(char)c;typed[typed_len]=0;}
+ /* Menu keyboard controls: W/S move, Enter/Space select, 1-4 jump. */
+ if(page==0){
+  if((c=='w'||c=='W')&&selected>0)selected--;
+  else if((c=='s'||c=='S')&&selected<3)selected++;
+  else if(c>='1'&&c<='4')selected=(int)(c-'1');
+  else if(c==13||c==' '){page=selected+1;typed_len=0;typed[0]=0;}
+ }else if(c==0x1B){page=0;}
+ else if(c==8||c==127){if(page==2&&typed_len)typed[--typed_len]=0;}
+ else if(c==13){if(page==2){typed_len=0;typed[0]=0;}}
+ else if(c>=32&&c<127&&page==2&&typed_len<90){typed[typed_len++]=(char)c;typed[typed_len]=0;}
  }}
 }
 int main(void){
