@@ -63,6 +63,8 @@ static const unsigned char FONT_GLYPHS[][7] = {
 #define GLYPH_ADV 6
 static int sw=1280,sh=720,page=0,selected=0;
 static char typed[96]; static int typed_len=0,keyboard_ok=0;
+static unsigned int hits=0,mistakes=0,xp=0;
+static const char lesson_text[]="ASDF JKL ASDF JKL";
 
 static void rect(u32*p,int x,int y,int w,int h,u32 c){
  int a,b;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>sw)w=sw-x;if(y+h>sh)h=sh-y;
@@ -91,7 +93,7 @@ static void draw(int n){
   rect(p,54,139,sw-108,2,0x0033445D);txt(p,58,164,2,0x008A9AB5,"SEU TREINAMENTO COMeca AQUI");
   for(i=0;i<4;i++){panel(p,54,y+i*105,sw-108,86,i==selected);txt(p,82,y+18+i*105,3,i==selected?0x0000D7FF:0x00F3F6FF,names[i]);txt(p,82,y+53+i*105,1,0x008A9AB5,sub[i]);}
   panel(p,sw-320,42,265,72,0);txt(p,sw-296,58,2,0x005BE3A4,keyboard_ok?"TECLADO OK":"TECLADO OFF");txt(p,sw-296,86,1,0x008A9AB5,"USB / BLUETOOTH");
-  txt(p,58,sh-45,1,0x008A9AB5,"W/S OU D-PAD: NAVEGAR   ENTER/X: SELECIONAR   START: SAIR");
+  txt(p,58,sh-45,1,0x008A9AB5,"W/S OU J/K: NAVEGAR   ENTER: SELECIONAR   START: SAIR");
  }else if(page==1){
   txt(p,52,38,4,0x00F3F6FF,"ACADEMIA DE DIGITACAO");txt(p,55,88,2,0x0000D7FF,"AULA 01 / POSICAO INICIAL");
   panel(p,48,140,sw-96,470,0);txt(p,78,174,3,0x00F3F6FF,"TECLADO ABNT2 - POSICAO INICIAL");
@@ -114,19 +116,19 @@ static void draw(int n){
   txt(p,52,38,4,0x00F3F6FF,"TREINO LIVRE");
   txt(p,55,91,2,0x0000D7FF,"DIGITE A SEQUENCIA ABAIXO");
   panel(p,52,155,sw-104,390,0);
-  txt(p,86,195,3,0x00F3F6FF,"ASDF JKL ASDF JKL");
+  txt(p,86,195,3,0x00F3F6FF,lesson_text);
   txt(p,86,275,2,0x008A9AB5,"SUA DIGITACAO:");
   txt(p,86,322,3,0x005BE3A4,typed);
+  { char st[72]; snprintf(st,sizeof(st),"ACERTOS %u  ERROS %u  XP %u",hits,mistakes,xp); txt(p,86,365,2,0x0000D7FF,st); }
   txt(p,86,425,2,0x00FFB45C,"USE O TECLADO FISICO PARA PRATICAR");
   txt(p,86,470,1,0x008A9AB5,"BACKSPACE APAGA. ENTER REINICIA. ESC VOLTA.");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
  }else{
   txt(p,52,38,4,0x00F3F6FF,"DESAFIOS");
   panel(p,52,145,sw-104,390,0);
-  txt(p,86,190,3,0x0000D7FF,"PROGRESSO DO TREINO");
+  { char st[72]; snprintf(st,sizeof(st),"XP ACUMULADO: %u",xp); txt(p,86,190,3,0x0000D7FF,st); }
   txt(p,86,255,2,0x00F3F6FF,"AULAS ABNT2 E PRATICA DIARIA");
-  txt(p,92,315,2,0x008A9AB5,"META: DIGITAR COM PRECISAO");
-  txt(p,92,360,2,0x008A9AB5,"META: USAR TODOS OS DEDOS");
+  { char st[72]; snprintf(st,sizeof(st),"TECLAS CERTAS: %u",hits); txt(p,92,315,2,0x008A9AB5,st); snprintf(st,sizeof(st),"ERROS REGISTRADOS: %u",mistakes); txt(p,92,360,2,0x008A9AB5,st); }
   txt(p,92,405,2,0x008A9AB5,"RECORDES E XP SERAO EXPANDIDOS");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
  }
@@ -150,7 +152,7 @@ static void poll_kb(void){
  }else if(c==0x1B){page=0;}
  else if(c==8||c==127){if(page==3&&typed_len)typed[--typed_len]=0;}
  else if(c==13){if(page==3){typed_len=0;typed[0]=0;}}
- else if(c>=32&&c<127&&page==3&&typed_len<90){typed[typed_len++]=(char)c;typed[typed_len]=0;}
+ else if(c>=32&&c<127&&page==3&&typed_len<90){if(c==lesson_text[typed_len]){hits++;xp+=5;}else mistakes++;typed[typed_len++]=(char)c;typed[typed_len]=0;}
  }}
 }
 int main(void){
