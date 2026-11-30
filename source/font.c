@@ -34,21 +34,21 @@ int font_runtime_init(void)
     if (error != 0) {
         g_font_library = NULL;
         printf("font: FT_Init_FreeType failed (%d)\n", (int)error);
-        return -1;
+        return -(1000 + (int)error);
     }
 
     error = load_face(&g_inter, FONT_INTER_PATH, FONT_INTER_FALLBACK);
     if (error != 0) {
         printf("font: Inter TTF load failed (%d)\n", (int)error);
         font_runtime_shutdown();
-        return -1;
+        return -(2000 + (int)error);
     }
 
     error = load_face(&g_orbitron, FONT_ORBITRON_PATH, FONT_ORBITRON_FALLBACK);
     if (error != 0) {
         printf("font: Orbitron TTF load failed (%d)\n", (int)error);
         font_runtime_shutdown();
-        return -1;
+        return -(3000 + (int)error);
     }
 
     g_font_ready = 1;
