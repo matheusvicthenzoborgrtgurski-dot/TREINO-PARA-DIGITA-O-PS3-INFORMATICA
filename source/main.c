@@ -150,7 +150,7 @@ static void type_char(u16 c){
  if(typed_len<(int)strlen(target)&&c==(u16)target[typed_len]){hits++;xp+=5;combo++;if(combo>best_combo)best_combo=combo;if(combo&&combo%10==0)xp+=10;}
  else{mistakes++;combo=0;}
  total_keys++;typed[typed_len++]=(char)c;typed[typed_len]=0;
- if(typed_len>=(int)strlen(target)){if(page==3){academy_step++;trophies++;xp+=25;}if(xp>=level*100){xp-=level*100;level++;}save_progress();}
+ if(typed_len>=(int)strlen(target)){if(page==3){academy_step++;trophies++;xp+=25;}if(xp>=level*100){xp-=level*100;level++;}save_progress();reset_session();}
 }
 static void poll_kb(void){
  KbInfo info;u32 port;if(!keyboard_ok)return;memset(&info,0,sizeof(info));if(ioKbGetInfo(&info)!=0)return;keyboard_ok=info.connected>0;
