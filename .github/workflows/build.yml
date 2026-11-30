@@ -40,18 +40,19 @@ jobs:
       - name: Audit PPU font and image libraries
         run: |
           set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PATH"
           echo "PS3DEV=$PS3DEV"
           echo "PPU compiler: $(command -v ppu-gcc || true)"
-          for path in \\
-            "$PS3DEV/portlibs/ppu/include/freetype2/ft2build.h" \\
-            "$PS3DEV/portlibs/ppu/lib/libfreetype.a" \\
-            "$PS3DEV/portlibs/ppu/include/png.h" \\
-            "$PS3DEV/portlibs/ppu/lib/libpng.a" \\
+          for path in \
+            "$PS3DEV/portlibs/ppu/include/freetype2/ft2build.h" \
+            "$PS3DEV/portlibs/ppu/lib/libfreetype.a" \
+            "$PS3DEV/portlibs/ppu/include/png.h" \
+            "$PS3DEV/portlibs/ppu/lib/libpng.a" \
             "$PS3DEV/ppu/include/pngdec/pngdec.h"; do
             if [ -e "$path" ]; then echo "FOUND: $path"; else echo "MISSING: $path"; fi
           done
           echo "Matching SDK files (limited):"
-          find "$PS3DEV" -type f \\( -name ft2build.h -o -name 'libfreetype*.a' -o -name pngdec.h \\) -print | head -n 40 || true
+          find "$PS3DEV" -type f \( -name ft2build.h -o -name 'libfreetype*.a' -o -name pngdec.h \) -print | head -n 40 || true
       - name: Generate XMB icon
         run: |
           python3 -m pip install --user pillow
