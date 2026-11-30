@@ -83,14 +83,14 @@ static void txt_wrap_scroll(u32*p,int x,int y,int z,u32 color,const char*s,int m
  int adv=GLYPH_ADV*z, line_h=10*z, max_cols=max_width/adv;
  if(max_cols<1)max_cols=1;
  for(i=0;s[i];i++){
-  if(s[i]=='\\n'){line++;col=0;total=line+1;continue;}
+  if(s[i]=='\n'){line++;col=0;total=line+1;continue;}
   if(col>=max_cols){line++;col=0;total=line+1;}
   col++;
  }
  first=total-max_lines;if(first<0)first=0;
  line=0;col=0;
  for(i=0;s[i];i++){
-  if(s[i]=='\\n'){line++;col=0;continue;}
+  if(s[i]=='\n'){line++;col=0;continue;}
   if(col>=max_cols){line++;col=0;}
   if(line>=first && line<first+max_lines){
    char ch=(char)toupper((unsigned char)s[i]);
