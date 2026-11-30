@@ -1,0 +1,14 @@
+# Build outputs
+/build/
+/dist/
+*.o
+*.d
+*.elf
+*.self
+*.fake.self
+*.pkg
+*.gnpdrm.pkg
+*.map
+
+# Local SDK configuration
+.env
