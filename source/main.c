@@ -1,5 +1,6 @@
 /* PS3 TYPING MASTER - native PSL1GHT prototype */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
 #include <unistd.h>
@@ -61,10 +62,16 @@ static const unsigned char FONT_GLYPHS[][7] = {
 #define GLYPH_W 5
 #define GLYPH_H 7
 #define GLYPH_ADV 6
-static int sw=1280,sh=720,page=0,selected=0;
-static char typed[256]; static int typed_len=0,keyboard_ok=0;
-static unsigned int hits=0,mistakes=0,xp=0;
-static const char lesson_text[]="ASDF JKL ASDF JKL";
+static int sw=1280,sh=720,page=0,selected=0,paused=0;
+static char typed[512]; static unsigned short typed_xp[512]; static int typed_len=0,keyboard_ok=0;
+static unsigned int hits=0,mistakes=0,xp=0,combo=0,best_combo=0;
+static unsigned int total_keys=0,level=1,trophies=0,theme=0,academy_step=0;
+static unsigned int session_frames=0;
+static const char *lessons[]={"ASDF JKL ASDF JKL","F J D K S L A ;","QWERTY UIOP QWERTY","THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG","A PRATICA CONSTANTE MELHORA SUA DIGITACAO"};
+static const u32 accents[]={0x005BE3D0,0x0000D7FF,0x00B58CFF,0x00FFB45C};
+static void save_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","wb");if(f){u32 d[6]={0x54595031,xp,level,trophies,theme,academy_step};(void)fwrite(d,sizeof(d),1,f);fclose(f);}}
+static void load_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","rb");u32 d[6];if(f){if(fread(d,sizeof(d),1,f)==1&&d[0]==0x54595031){xp=d[1];level=d[2]?d[2]:1;trophies=d[3];theme=d[4]%4;academy_step=d[5];}fclose(f);}}
+static void reset_session(void){typed_len=0;typed[0]=0;memset(typed_xp,0,sizeof(typed_xp));hits=mistakes=total_keys=combo=0;session_frames=0;}
 
 static void rect(u32*p,int x,int y,int w,int h,u32 c){
  int a,b;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>sw)w=sw-x;if(y+h>sh)h=sh-y;
@@ -77,152 +84,190 @@ static void txt(u32*p,int x,int y,int z,u32 c,const char*s){
  for(j=0;j<7;j++)for(k=0;k<5;k++)if(FONT_GLYPHS[g][j]&(1<<(4-k)))rect(p,x+k*z,y+j*z,z,z,c);
  x+=GLYPH_ADV*z;}
 }
-/* Draw wrapped text and keep the newest lines visible inside the TV panel. */
-static void txt_wrap_scroll(u32*p,int x,int y,int z,u32 color,const char*s,int max_width,int max_lines){
- int i,j,k,g,line=0,col=0,first,total=1;
- int adv=GLYPH_ADV*z, line_h=10*z, max_cols=max_width/adv;
- if(max_cols<1)max_cols=1;
- for(i=0;s[i];i++){
-  if(s[i]=='\n'){line++;col=0;total=line+1;continue;}
-  if(col>=max_cols){line++;col=0;total=line+1;}
-  col++;
- }
- first=total-max_lines;if(first<0)first=0;
- line=0;col=0;
- for(i=0;s[i];i++){
-  if(s[i]=='\n'){line++;col=0;continue;}
-  if(col>=max_cols){line++;col=0;}
-  if(line>=first && line<first+max_lines){
-   char ch=(char)toupper((unsigned char)s[i]);
-   for(g=0;FONT_INDEX[g];g++)if(FONT_INDEX[g]==ch)break;
-   if(FONT_INDEX[g])for(j=0;j<7;j++)for(k=0;k<5;k++)
-    if(FONT_GLYPHS[g][j]&(1<<(4-k)))
-     rect(p,x+col*adv+k*z,y+(line-first)*line_h+j*z,z,z,color);
-  }
-  col++;
- }
-}
+
 static void panel(u32*p,int x,int y,int w,int h,int active){
- /* Layered panels: subtle depth, thin outline and a crisp focus accent. */
- rect(p,x+4,y+5,w,h,0x00030610);
- rect(p,x,y,w,h,active?0x001B2A43:0x00101A2B);
- rect(p,x,y,w,2,active?0x0000D7FF:0x0033445D);
- rect(p,x,y+h-2,w,2,0x00202D43);
- rect(p,x,y,2,h,0x00202D43);
- rect(p,x+w-2,y,2,h,0x00202D43);
- if(active) rect(p,x+2,y+2,4,h-4,0x009B62FF);
+ rect(p,x+3,y+4,w,h,0x00030610);rect(p,x,y,w,h,active?0x001B2A43:0x00101A2B);
+ rect(p,x,y,w,2,active?accents[theme]:0x0033445D);rect(p,x,y+h-2,w,2,0x00202D43);
+ rect(p,x,y,2,h,0x00202D43);rect(p,x+w-2,y,2,h,0x00202D43);
+ if(active)rect(p,x+2,y+2,4,h-4,accents[theme]);
 }
 static void keyrow(u32*p,int x,int y,const char*s,int z){
- int i;for(i=0;s[i];i++){rect(p,x+i*z*8,y,z*7,z*7,0x002A3850);rect(p,x+i*z*8,y,z*7,2,0x0000BFE8);txt(p,x+i*z*8+2*z,y+z,z,0x00F3F6FF,(char[]){s[i],0});}
+ int i;for(i=0;s[i];i++){rect(p,x+i*z*8,y,z*7,z*7,0x002A3850);rect(p,x+i*z*8,y,z*7,2,accents[theme]);txt(p,x+i*z*8+2*z,y+z,z,0x00F3F6FF,(char[]){s[i],0});}
 }
 static void draw(int n){
- u32*p=fb_buffer_ptr(n);int i,y=205;if(!p)return;
- /* Deep navy vertical gradient gives the interface more depth at 720p. */
- for(i=0;i<sh;i++){
-  u32 shade=(u32)(i*7/(sh?sh:1));
-  u32 color=0x00070B16u+(shade<<16)+(shade<<8)+(shade/2);
-  rect(p,0,i,sw,1,color);
- }
- rect(p,0,0,sw,7,0x009B62FF);
- rect(p,0,7,sw,2,0x003A285A);
+ u32*p=fb_buffer_ptr(n);int i,y=190;char st[96];const char*target;
+ if(!p)return;
+ for(i=0;i<sh;i++){u32 v=(u32)(i*7/(sh?sh:1));rect(p,0,i,sw,1,0x00070B16u+(v<<16)+(v<<8)+(v/2));}
+ rect(p,0,0,sw,7,0x009B62FF);rect(p,0,7,sw,2,0x003A285A);
  if(page==0){
-  const char*names[]={"ACADEMIA","GUIA DOS DEDOS","TREINO LIVRE","DESAFIOS"};
-  const char*sub[]={"Aulas passo a passo para aprender a digitar.","Posicao correta de cada dedo no teclado.","Pratique com seu teclado USB ou Bluetooth.","Velocidade, precisao e evolucao."};
-  txt(p,54,42,5,0x00F3F6FF,"PS3 TYPING MASTER");txt(p,58,91,2,0x0000D7FF,"GAMING EDITION  /  ABNT2 BRASIL");
-  rect(p,54,139,sw-108,2,0x0033445D);txt(p,58,164,2,0x008A9AB5,"SEU TREINAMENTO COMeca AQUI");
-  for(i=0;i<4;i++){panel(p,54,y+i*105,sw-108,86,i==selected);txt(p,82,y+18+i*105,3,i==selected?0x0000D7FF:0x00F3F6FF,names[i]);txt(p,82,y+53+i*105,1,0x008A9AB5,sub[i]);}
-  panel(p,sw-320,42,265,72,0);txt(p,sw-296,58,2,0x005BE3A4,keyboard_ok?"TECLADO OK":"TECLADO OFF");txt(p,sw-296,86,1,0x008A9AB5,"USB / BLUETOOTH");
-  txt(p,58,sh-45,1,0x008A9AB5,"W/S OU J/K: NAVEGAR   ENTER: SELECIONAR   START: SAIR");
- }else if(page==1){
-  txt(p,52,38,4,0x00F3F6FF,"ACADEMIA DE DIGITACAO");txt(p,55,88,2,0x0000D7FF,"AULA 01 / POSICAO INICIAL");
-  panel(p,48,140,sw-96,470,0);txt(p,78,174,3,0x00F3F6FF,"TECLADO ABNT2 - POSICAO INICIAL");
-  txt(p,80,224,2,0x0000D7FF,"MAO ESQ.: A S D F  |  MAO DIR.: J K L");keyrow(p,140,300,"Q W E R T Y U I O P",4);keyrow(p,164,340,"A S D F G H J K L Ç",4);keyrow(p,188,380,"Z X C V B N M",4);
-  txt(p,80,488,2,0x005BE3A4,"INDICADORES: F E J  |  POLEGARES: ESPACO");txt(p,80,528,2,0x008A9AB5,"ABNT2: PRATIQUE TAMBEM Ç E ACENTOS");txt(p,80,563,2,0x008A9AB5,"USE OS DEDOS SEM OLHAR PARA O TECLADO");
-  txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
+  const char*names[]={"TREINO LIVRE","GUIA DE DEDOS","ACADEMIA","TROFEUS","CONFIGURACOES","SAIR"};
+  const char*sub[]={"Letras, palavras e frases no seu ritmo.","Aprenda a posicao correta de cada dedo.","Aulas curtas com progresso por etapas.","Sua galeria de conquistas.","Personalize as cores da interface.","Fechar o aplicativo com seguranca."};
+  txt(p,54,35,5,0x00F3F6FF,"PS3 TYPING MASTER");txt(p,58,83,2,accents[theme],"TREINAMENTO DE DIGITACAO / ABNT2");
+  rect(p,54,125,sw-108,2,0x0033445D);
+  for(i=0;i<6;i++){panel(p,54,y+i*78,sw-108,65,i==selected);txt(p,82,y+10+i*78,3,i==selected?accents[theme]:0x00F3F6FF,names[i]);txt(p,420,y+22+i*78,1,0x008A9AB5,sub[i]);}
+  panel(p,sw-320,32,265,72,0);snprintf(st,sizeof(st),"NIVEL %u  /  %u XP",level,xp);txt(p,sw-296,49,2,0x00D69AFF,st);txt(p,sw-296,78,1,0x008A9AB5,"PROGRESSO SALVO");
+  txt(p,58,sh-35,1,0x008A9AB5,"SETAS: NAVEGAR  ENTER/X: SELECIONAR  CIRCULO: VOLTAR  START: PAUSAR");
+ }else if(page==1||page==3){
+  int is_academy=(page==3);target=lessons[is_academy?(academy_step%5):0];
+  txt(p,52,30,4,0x00F3F6FF,is_academy?"ACADEMIA":"TREINO LIVRE");
+  txt(p,55,78,2,accents[theme],is_academy?"DESAFIO POR ETAPAS":"PRATIQUE NO SEU RITMO");
+  panel(p,52,122,sw-104,112,0);txt(p,78,143,2,0x008A9AB5,"TEXTO DO EXERCICIO");txt(p,78,180,4,0x00F3F6FF,target);
+  panel(p,52,252,sw-104,206,1);txt(p,78,272,2,accents[theme],"SUA DIGITACAO");
+  rect(p,72,308,sw-144,128,0x000B1222);rect(p,72,308,sw-144,2,0x003A285A);
+  {int start=typed_len>42?typed_len-42:0;char view[64];int count=typed_len-start;if(count>48)count=48;memcpy(view,typed+start,(size_t)count);view[count]=0;txt(p,90,326,3,0x005BE3A4,view);}
+  panel(p,52,480,sw/3-45,92,0);panel(p,sw/3+20,480,sw/3-45,92,0);panel(p,2*sw/3-5,480,sw/3-47,92,0);
+  snprintf(st,sizeof(st),"%u",hits);txt(p,82,495,3,0x005BE3A4,st);txt(p,82,540,1,0x008A9AB5,"ACERTOS");
+  snprintf(st,sizeof(st),"%u",mistakes);txt(p,sw/3+50,495,3,0x00FF8A9B,st);txt(p,sw/3+50,540,1,0x008A9AB5,"ERROS");
+  {unsigned accuracy=total_keys?(hits*100)/total_keys:100;snprintf(st,sizeof(st),"%u%%",accuracy);txt(p,2*sw/3+25,495,3,accents[theme],st);txt(p,2*sw/3+25,540,1,0x008A9AB5,"PRECISAO");}
+  {unsigned wpm=session_frames?(hits*720)/session_frames:0;snprintf(st,sizeof(st),"WPM: %u     COMBO: %u     XP: %u",wpm,combo,xp);txt(p,58,590,2,0x00D69AFF,st);}
+  txt(p,58,sh-35,1,0x008A9AB5,"ENTER: PROXIMO TEXTO / REINICIAR  BACKSPACE: APAGAR  ESC/CIRCULO: VOLTAR");
  }else if(page==2){
-  txt(p,52,30,4,0x00F3F6FF,"GUIA DOS DEDOS");
-  txt(p,55,78,2,0x0000D7FF,"MAPA VISUAL DE POSICIONAMENTO / ABNT2");
-  panel(p,48,122,sw-96,470,0);
-  txt(p,78,150,3,0x00F3F6FF,"POSICIONE OS DEDOS NESTAS TECLAS");
-  /* Color groups identify which finger should press each key. */
-  { const u32 colors[8]={0x00FF8A9B,0x00FFB45C,0x00F5D76E,0x005BE3A4,0x0000D7FF,0x007D9CFF,0x00B58CFF,0x00E18CFF};
-    const char *labels[8]={"MINIMO E","ANELAR E","MEDIO E","INDICADOR E","INDICADOR D","MEDIO D","ANELAR D","MINIMO D"};
-    int i; for(i=0;i<8;i++){int x=78+(i%4)*274;int y=205+(i/4)*42;rect(p,x,y,18,18,colors[i]);txt(p,x+28,y+3,1,0x00F3F6FF,labels[i]);}
-  }
-  txt(p,78,310,2,0x0000D7FF,"FILEIRA SUPERIOR");
-  keyrow(p,110,345,"Q W E R T Y U I O P",3);
-  txt(p,78,405,2,0x0000D7FF,"FILEIRA CENTRAL");
-  keyrow(p,110,438,"A S D F G H J K L",3);
-  txt(p,78,498,2,0x0000D7FF,"FILEIRA INFERIOR");
-  keyrow(p,170,530,"Z X C V B N M",3);
-  txt(p,78,570,1,0x005BE3A4,"INDICADORES: F/J  |  POLEGARES: ESPACO  |  ABNT2: Ç E ACENTOS");
-  txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
- }else if(page==3){
-  txt(p,52,30,4,0x00F3F6FF,"TREINO LIVRE");
-  txt(p,55,78,2,0x0000D7FF,"PRATIQUE NO SEU RITMO  /  TECLADO ABNT2");
-  /* Lesson target is isolated from the typing field. */
-  panel(p,52,122,sw-104,112,0);
-  txt(p,78,143,2,0x008A9AB5,"SEQUENCIA DO EXERCICIO");
-  txt(p,78,180,4,0x00F3F6FF,lesson_text);
-  /* Dedicated typing area: scrolling is clipped by its own short line count. */
-  panel(p,52,252,sw-104,206,1);
-  txt(p,78,272,2,0x0000D7FF,"SUA DIGITACAO");
-  rect(p,72,308,sw-144,128,0x000B1222);
-  rect(p,72,308,sw-144,2,0x003A285A);
-  txt_wrap_scroll(p,90,326,3,0x005BE3A4,typed,sw-200,3);
-  /* Independent status cards, always below the typing viewport. */
-  panel(p,52,480,sw/3-45,92,0);
-  panel(p,sw/3+20,480,sw/3-45,92,0);
-  panel(p,2*sw/3-5,480,sw/3-47,92,0);
-  { char st[32]; snprintf(st,sizeof(st),"%u",hits); txt(p,82,495,3,0x005BE3A4,st); txt(p,82,540,1,0x008A9AB5,"ACERTOS"); }
-  { char st[32]; snprintf(st,sizeof(st),"%u",mistakes); txt(p,sw/3+50,495,3,0x00FFB45C,st); txt(p,sw/3+50,540,1,0x008A9AB5,"ERROS"); }
-  { char st[32]; snprintf(st,sizeof(st),"%u",xp); txt(p,2*sw/3+25,495,3,0x0000D7FF,st); txt(p,2*sw/3+25,540,1,0x008A9AB5,"XP"); }
-  txt(p,58,610,1,0x008A9AB5,"ENTER: NOVO EXERCICIO   BACKSPACE: APAGAR   ESC/CIRCLE: VOLTAR");
-  txt(p,58,sh-45,1,0x008A9AB5,"START: SAIR");
- }else{
-  txt(p,52,38,4,0x00F3F6FF,"DESAFIOS");
-  panel(p,52,145,sw-104,390,0);
-  { char st[72]; snprintf(st,sizeof(st),"XP ACUMULADO: %u",xp); txt(p,86,190,3,0x0000D7FF,st); }
-  txt(p,86,255,2,0x00F3F6FF,"AULAS ABNT2 E PRATICA DIARIA");
-  { char st[72]; snprintf(st,sizeof(st),"TECLAS CERTAS: %u",hits); txt(p,92,315,2,0x008A9AB5,st); snprintf(st,sizeof(st),"ERROS REGISTRADOS: %u",mistakes); txt(p,92,360,2,0x008A9AB5,st); }
-  txt(p,92,405,2,0x008A9AB5,"RECORDES E XP SERAO EXPANDIDOS");
-  txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
+  txt(p,52,30,4,0x00F3F6FF,"GUIA DE DEDOS");txt(p,55,78,2,accents[theme],"MAPA DE POSICIONAMENTO ABNT2");
+  panel(p,48,122,sw-96,470,0);txt(p,78,150,3,0x00F3F6FF,"POSICAO BASE DAS MAOS");
+  {const u32 c[8]={0x00FF8A9B,0x00FFB45C,0x00F5D76E,0x005BE3A4,0x0000D7FF,0x007D9CFF,0x00B58CFF,0x00E18CFF};const char*l[8]={"MINIMO E","ANELAR E","MEDIO E","INDICADOR E","INDICADOR D","MEDIO D","ANELAR D","MINIMO D"};for(i=0;i<8;i++){int x=78+(i%4)*274;int yy=205+(i/4)*42;rect(p,x,yy,18,18,c[i]);txt(p,x+28,yy+3,1,0x00F3F6FF,l[i]);}}
+  txt(p,78,310,2,accents[theme],"FILEIRA SUPERIOR");keyrow(p,110,345,"Q W E R T Y U I O P",3);
+  txt(p,78,405,2,accents[theme],"FILEIRA CENTRAL");keyrow(p,110,438,"A S D F G H J K L",3);
+  txt(p,78,498,2,accents[theme],"FILEIRA INFERIOR");keyrow(p,170,530,"Z X C V B N M",3);
+  txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
+ }else if(page==4){
+  txt(p,52,38,4,0x00F3F6FF,"TROFEUS");panel(p,52,145,sw-104,390,0);
+  txt(p,86,190,3,0x00D69AFF,"GALERIA DE CONQUISTAS");snprintf(st,sizeof(st),"CONQUISTAS: %u",trophies);txt(p,86,260,2,0x00F3F6FF,st);
+  txt(p,86,320,2,0x008A9AB5,"BRONZE / PRATA / OURO / PLATINA");txt(p,86,380,2,0x008A9AB5,"COMPLETE AS AULAS PARA DESBLOQUEAR");
+  txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
+ }else if(page==5){
+  txt(p,52,38,4,0x00F3F6FF,"CONFIGURACOES");panel(p,52,145,sw-104,390,1);
+  txt(p,86,190,3,accents[theme],"COR DE DESTAQUE");snprintf(st,sizeof(st),"TEMA ATUAL: %u / 4",theme+1);txt(p,86,255,2,0x00F3F6FF,st);
+  txt(p,86,320,2,0x008A9AB5,"ENTER OU X: PROXIMA COR");txt(p,86,380,2,0x008A9AB5,"APLICADO IMEDIATAMENTE");
+  txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
  }
+ if(paused){rect(p,sw/2-190,sh/2-55,380,110,0x00101A2B);rect(p,sw/2-190,sh/2-55,380,3,accents[theme]);txt(p,sw/2-90,sh/2-8,3,0x00F3F6FF,"PAUSADO");txt(p,sw/2-150,sh/2+25,1,0x008A9AB5,"START: CONTINUAR");}
  fb_present(n);
 }
+static KbMapping kb_mapping[MAX_KB_PORT_NUM];
 static void init_kb(void){
- u32 p;if(ioKbInit(MAX_KB_PORT_NUM)!=0)return;keyboard_ok=1;
- for(p=0;p<MAX_KB_PORT_NUM;p++){(void)ioKbSetReadMode(p,KB_RMODE_INPUTCHAR);(void)ioKbSetCodeType(p,KB_CODETYPE_ASCII);(void)ioKbClearBuf(p);}
+ u32 p;
+ if(ioKbInit(MAX_KB_PORT_NUM)!=0)return;
+ keyboard_ok=1;
+ for(p=0;p<MAX_KB_PORT_NUM;p++){
+  KbConfig cfg;
+  memset(&cfg,0,sizeof(cfg));
+  kb_mapping[p]=KB_MAPPING_101;
+  if(ioKbGetConfiguration(p,&cfg)==0&&cfg.mapping<=KB_MAPPING_CANADIAN_FRENCH_CANADA)
+   kb_mapping[p]=(KbMapping)cfg.mapping;
+  (void)ioKbSetReadMode(p,KB_RMODE_PACKET);
+  (void)ioKbSetCodeType(p,KB_CODETYPE_RAW);
+  (void)ioKbClearBuf(p);
+ }
+}
+static void type_char(u16 c){
+ const char*target=(page==3)?lessons[academy_step%5]:lessons[0];
+ unsigned short earned=0;
+ if(typed_len>=500)return;
+ if(c<128)c=(u16)toupper((unsigned char)c);
+ if(typed_len<(int)strlen(target)&&c==(u16)target[typed_len]){hits++;earned=5;xp+=5;combo++;if(combo>best_combo)best_combo=combo;if(combo&&combo%10==0){xp+=10;earned+=10;}}
+ else{mistakes++;combo=0;}
+ total_keys++;typed_xp[typed_len]=earned;typed[typed_len++]=(char)c;typed[typed_len]=0;
+ if(typed_len>=(int)strlen(target)){if(page==3){academy_step++;trophies++;xp+=25;}if(xp>=level*100){xp-=level*100;level++;}save_progress();reset_session();}
+}
+/* Trata a tecla física já separada em código bruto e caractere convertido. */
+static void handle_keyboard_key(u16 raw,u16 ch){
+ u16 key=(u16)(raw&~KB_KEYPAD);
+ int is_enter=(key==KB_RAWKEY_ENTER||key==KB_RAWKEY_KPAD_ENTER||ch==13||ch==10);
+ int is_escape=(key==KB_RAWKEY_ESC||key==KB_RAWKEY_ESCAPE||ch==27);
+ int is_back=(key==KB_RAWKEY_BS||ch==8||ch==127);
+ if(key==KB_RAWKEY_UP_ARROW||ch==0x1001){
+  if(page==0&&selected>0)selected--;
+  return;
+ }
+ if(key==KB_RAWKEY_DOWN_ARROW||ch==0x1002){
+  if(page==0&&selected<5)selected++;
+  return;
+ }
+ if(key==KB_RAWKEY_LEFT_ARROW){
+  if(page==0&&selected>0)selected--;
+  else if(page==5){theme=(theme+3)%4;save_progress();}
+  return;
+ }
+ if(key==KB_RAWKEY_RIGHT_ARROW){
+  if(page==0&&selected<5)selected++;
+  else if(page==5){theme=(theme+1)%4;save_progress();}
+  return;
+ }
+ if(is_escape){
+  if(page!=0){page=0;paused=0;reset_session();}
+  return;
+ }
+ if(is_enter){
+  if(page==0){
+   if(selected==5){save_progress();exit(0);}
+   page=selected+1;paused=0;reset_session();
+  }else if(page==5){theme=(theme+1)%4;save_progress();}
+  else if(page==1||page==3){if(paused)paused=0;else reset_session();}
+  return;
+ }
+ if(is_back){
+  if((page==1||page==3)&&typed_len>0){
+   const char*target=(page==3)?lessons[academy_step%5]:lessons[0];
+   typed_len--;
+   if(xp>=typed_xp[typed_len])xp-=typed_xp[typed_len];else xp=0;
+   typed_xp[typed_len]=0;typed[typed_len]=0;
+   hits=mistakes=total_keys=combo=0;
+   {int i;for(i=0;i<typed_len;i++){
+    if(i<(int)strlen(target)&&typed[i]==target[i]){hits++;combo++;if(combo>best_combo)best_combo=combo;}
+    else{mistakes++;combo=0;}
+   }}
+   total_keys=typed_len;
+  }
+  return;
+ }
+ /* WASD/JKL continuam como alternativa de navegação no menu. */
+ if(page==0&&(ch=='w'||ch=='W'||ch=='k'||ch=='K')){if(selected>0)selected--;return;}
+ if(page==0&&(ch=='s'||ch=='S'||ch=='j'||ch=='J')){if(selected<5)selected++;return;}
+ if(page==1||page==3){
+  if(paused)return;
+  if(ch>=32&&ch<127)type_char(ch);
+ }
 }
 static void poll_kb(void){
- KbInfo info;u32 port;if(!keyboard_ok)return;memset(&info,0,sizeof(info));
- if(ioKbGetInfo(&info)!=0)return;keyboard_ok=info.connected>0;
- for(port=0;port<MAX_KB_PORT_NUM;port++){KbData d;int k;if(!info.status[port])continue;memset(&d,0,sizeof(d));if(ioKbRead(port,&d)!=0)continue;
- for(k=0;k<d.nb_keycode&&k<MAX_KEYCODES;k++){u16 c=d.keycode[k];if(!c)continue;
- /* Menu keyboard controls: W/S move, Enter/Space select, 1-4 jump. */
- if(page==0){
-  if((c=='w'||c=='W'||c=='k'||c=='K')&&selected>0)selected--;
-  else if((c=='s'||c=='S'||c=='j'||c=='J')&&selected<3)selected++;
-  else if(c>='1'&&c<='4')selected=(int)(c-'1');
-  else if(c==13||c==' '){page=selected+1;typed_len=0;typed[0]=0;}
- }else if(c==0x1B){page=0;}
- else if(c==8||c==127){if(page==3&&typed_len)typed[--typed_len]=0;}
- else if(c==13){if(page==3){typed_len=0;typed[0]=0;hits=0;mistakes=0;}}
- else if(c>=32&&c<127&&page==3&&typed_len<250){if(typed_len<(int)(sizeof(lesson_text)-1)&&c==lesson_text[typed_len]){hits++;xp+=5;}else mistakes++;typed[typed_len++]=(char)c;typed[typed_len]=0;}
- }}
+ KbInfo info;
+ u32 port;
+ if(!keyboard_ok)return;
+ memset(&info,0,sizeof(info));
+ if(ioKbGetInfo(&info)!=0)return;
+ for(port=0;port<MAX_KB_PORT_NUM;port++){
+  KbData d;
+  int k;
+  if(!info.status[port])continue;
+  memset(&d,0,sizeof(d));
+  if(ioKbRead(port,&d)!=0)continue;
+  if(d.nb_keycode<0)d.nb_keycode=0;
+  if(d.nb_keycode>MAX_KEYCODES)d.nb_keycode=MAX_KEYCODES;
+  for(k=0;k<d.nb_keycode;k++){
+   u16 raw=d.keycode[k];
+   u16 code;
+   if(raw==KB_RAWKEY_NO_EVENT)continue;
+   /* No modo RAW, ESC/ENTER/setas têm códigos próprios.
+      As demais teclas são convertidas conforme o mapa do teclado conectado. */
+   if(raw&KB_RAWDAT)raw=(u16)(raw&~KB_RAWDAT);
+   code=ioKbCnvRawCode(kb_mapping[port],d.mkey,d.led,raw);
+   handle_keyboard_key(raw,code);
+  }
+ }
 }
 int main(void){
- u16 w=0,h=0;padInfo pi;padData pd;unsigned last=0;int buf=0,run=1;
- if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);init_kb();draw(buf);
+ u16 w=0,h=0;padInfo pi;padData pd;unsigned last=0,hold_circle=0;int buf=0,run=1;
+ if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);load_progress();init_kb();draw(buf);
  while(run){memset(&pi,0,sizeof(pi));if(ioPadGetInfo(&pi)==0&&pi.status[0]){
   memset(&pd,0,sizeof(pd));if(ioPadGetData(0,&pd)==0&&pd.len>0){unsigned now=0;
    if(pd.BTN_UP)now|=1;if(pd.BTN_DOWN)now|=2;if(pd.BTN_CROSS)now|=4;if(pd.BTN_CIRCLE)now|=8;if(pd.BTN_START)now|=16;
    if((now&1)&&!(last&1)&&page==0&&selected>0)selected--;
-   if((now&2)&&!(last&2)&&page==0&&selected<3)selected++;
-   if((now&4)&&!(last&4)&&page==0){page=selected+1;typed_len=0;typed[0]=0;}
-   if((now&8)&&!(last&8)&&page)page=0;if((now&16)&&!(last&16))run=0;last=now;
+   if((now&2)&&!(last&2)&&page==0&&selected<5)selected++;
+   if((now&4)&&!(last&4)){if(page==0){if(selected==5){save_progress();run=0;}else{page=selected+1;reset_session();}}else if(page==5){theme=(theme+1)%4;save_progress();}else if(page==1||page==3)reset_session();}
+   if(now&8){hold_circle++;if(hold_circle>=180){save_progress();run=0;}}else{if((last&8)&&page){page=0;paused=0;}hold_circle=0;}
+   if((now&16)&&!(last&16)){if(page==1||page==3)paused=!paused;else if(page==0){save_progress();run=0;}}last=now;
   }}
+  if(!paused&&(page==1||page==3))session_frames++;
   poll_kb();sysUtilCheckCallback();buf^=1;draw(buf);usleep(16000);
  }
- if(keyboard_ok)(void)ioKbEnd();(void)ioPadEnd();fb_shutdown();return 0;
+ save_progress();if(keyboard_ok)(void)ioKbEnd();(void)ioPadEnd();fb_shutdown();return 0;
 }

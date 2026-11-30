@@ -1,7 +1,7 @@
 name: Build PS3 TYPING MASTER PKG
 on:
   push:
-    branches: [main]
+    branches: [main, feature/full-training-app]
   pull_request:
   workflow_dispatch:
 permissions:
