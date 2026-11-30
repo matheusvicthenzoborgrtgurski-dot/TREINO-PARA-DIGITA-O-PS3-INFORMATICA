@@ -1,7 +1,7 @@
 name: Build PS3 TYPING MASTER PKG
 on:
   push:
-    branches: [main, feature/full-training-app]
+    branches: [main, feature/full-training-app, feature/menu-ui-stage1]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -37,6 +37,21 @@ jobs:
           tar xzf "$ARCHIVE" -C "$RUNNER_TEMP/ps3sdk"
           echo "PS3DEV=$RUNNER_TEMP/ps3sdk/ps3dev" >> "$GITHUB_ENV"
           echo "PSL1GHT=$RUNNER_TEMP/ps3sdk/ps3dev" >> "$GITHUB_ENV"
+      - name: Audit PPU font and image libraries
+        run: |
+          set -euo pipefail
+          echo "PS3DEV=$PS3DEV"
+          echo "PPU compiler: $(command -v ppu-gcc || true)"
+          for path in \\
+            "$PS3DEV/portlibs/ppu/include/freetype2/ft2build.h" \\
+            "$PS3DEV/portlibs/ppu/lib/libfreetype.a" \\
+            "$PS3DEV/portlibs/ppu/include/png.h" \\
+            "$PS3DEV/portlibs/ppu/lib/libpng.a" \\
+            "$PS3DEV/ppu/include/pngdec/pngdec.h"; do
+            if [ -e "$path" ]; then echo "FOUND: $path"; else echo "MISSING: $path"; fi
+          done
+          echo "Matching SDK files (limited):"
+          find "$PS3DEV" -type f \\( -name ft2build.h -o -name 'libfreetype*.a' -o -name pngdec.h \\) -print | head -n 40 || true
       - name: Generate XMB icon
         run: |
           python3 -m pip install --user pillow
