@@ -152,7 +152,7 @@ static void init_kb(void){
   KbConfig cfg;
   memset(&cfg,0,sizeof(cfg));
   kb_mapping[p]=KB_MAPPING_101;
-  if(ioKbGetConfiguration(p,&cfg)==0&&cfg.mapping<=KB_MAPPING_CANADIAN_FRENCH_SWITZERLAND)
+  if(ioKbGetConfiguration(p,&cfg)==0&&cfg.mapping<=KB_MAPPING_CANADIAN_FRENCH_CANADA)
    kb_mapping[p]=(KbMapping)cfg.mapping;
   (void)ioKbSetReadMode(p,KB_RMODE_PACKET);
   (void)ioKbSetCodeType(p,KB_CODETYPE_RAW);
