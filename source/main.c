@@ -79,11 +79,19 @@ static void rect(u32*p,int x,int y,int w,int h,u32 c){
  for(a=y;a<y+h;a++)for(b=x;b<x+w;b++)p[a*sw+b]=c;
 }
 static void txt(u32*p,int x,int y,int z,u32 c,const char*s){
- int i,j,k,g;for(i=0;s[i];i++){char ch=(char)toupper((unsigned char)s[i]);
- for(g=0;FONT_INDEX[g];g++)if(FONT_INDEX[g]==ch)break;
- if(!FONT_INDEX[g]){x+=GLYPH_ADV*z;continue;}
- for(j=0;j<7;j++)for(k=0;k<5;k++)if(FONT_GLYPHS[g][j]&(1<<(4-k)))rect(p,x+k*z,y+j*z,z,z,c);
- x+=GLYPH_ADV*z;}
+ int i,j,k,g;
+ unsigned int pixel_size=(unsigned int)(8+7*z);
+ if(font_runtime_ready() &&
+    font_draw_text(p,sw,sh,x,y,pixel_size,c,s,z>=3)==0)
+  return;
+ /* Fallback bitmap: usado somente se os TTF nao carregarem. */
+ for(i=0;s[i];i++){char ch=(char)toupper((unsigned char)s[i]);
+  for(g=0;FONT_INDEX[g];g++)if(FONT_INDEX[g]==ch)break;
+  if(!FONT_INDEX[g]){x+=GLYPH_ADV*z;continue;}
+  for(j=0;j<7;j++)for(k=0;k<5;k++)
+   if(FONT_GLYPHS[g][j]&(1<<(4-k)))rect(p,x+k*z,y+j*z,z,z,c);
+  x+=GLYPH_ADV*z;
+ }
 }
 
 static void panel(u32*p,int x,int y,int w,int h,int active){
