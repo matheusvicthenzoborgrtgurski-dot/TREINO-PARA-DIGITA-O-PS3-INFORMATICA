@@ -99,14 +99,26 @@ static void draw(int n){
   txt(p,80,488,2,0x005BE3A4,"INDICADORES: F E J  |  POLEGARES: ESPACO");txt(p,80,528,2,0x008A9AB5,"ABNT2: PRATIQUE TAMBEM Ç E ACENTOS");txt(p,80,563,2,0x008A9AB5,"USE OS DEDOS SEM OLHAR PARA O TECLADO");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
  }else if(page==2){
-  txt(p,52,38,4,0x00F3F6FF,"TREINO LIVRE");txt(p,55,91,2,0x0000D7FF,"DIGITE A SEQUENCIA ABAIXO");
+  txt(p,52,38,4,0x00F3F6FF,"GUIA DOS DEDOS");txt(p,55,91,2,0x0000D7FF,"DIGITE A SEQUENCIA ABAIXO");
   panel(p,52,155,sw-104,390,0);txt(p,86,195,3,0x00F3F6FF,"ASDF JKL ASDF JKL");
   txt(p,86,275,2,0x008A9AB5,"SUA DIGITACAO:");txt(p,86,322,3,0x005BE3A4,typed);
   rect(p,86,388,sw-172,2,0x0033445D);txt(p,86,425,2,0x00FFB45C,"USE O TECLADO FISICO PARA PRATICAR");
   txt(p,86,470,1,0x008A9AB5,"BACKSPACE APAGA. ESC VOLTA AO MENU.");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
- }else{
-  txt(p,52,38,4,0x00F3F6FF,"DESAFIOS");panel(p,52,145,sw-104,390,0);
+ }else if(page==2){
+  txt(p,52,38,4,0x00F3F6FF,"GUIA DOS DEDOS");
+  txt(p,55,88,2,0x0000D7FF,"MAPA DO TECLADO ABNT2");
+  panel(p,48,140,sw-96,470,0);
+  txt(p,78,174,3,0x00F3F6FF,"FILEIRA SUPERIOR");
+  keyrow(p,110,230,"Q W E R T Y U I O P",3);
+  txt(p,78,300,3,0x0000D7FF,"FILEIRA CENTRAL");
+  keyrow(p,110,350,"A S D F G H J K L",3);
+  txt(p,78,420,3,0x00F3F6FF,"FILEIRA INFERIOR");
+  keyrow(p,170,470,"Z X C V B N M",3);
+  txt(p,78,540,2,0x005BE3A4,"INDICADORES EM F E J / POLEGARES NO ESPACO");
+  txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
+ }else if(page==3){
+  txt(p,52,38,4,0x00F3F6FF,"TREINO LIVRE");panel(p,52,145,sw-104,390,0);
   txt(p,86,190,3,0x0000D7FF,"EM BREVE");txt(p,86,255,2,0x00F3F6FF,"ESTATISTICAS DE TREINO");
   txt(p,92,315,2,0x008A9AB5,"PALAVRAS POR MINUTO");txt(p,92,360,2,0x008A9AB5,"PRECISAO E TOTAL DE ERROS");
   txt(p,92,405,2,0x008A9AB5,"RECORDES E PROGRESSO");txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
@@ -124,14 +136,14 @@ static void poll_kb(void){
  for(k=0;k<d.nb_keycode&&k<MAX_KEYCODES;k++){u16 c=d.keycode[k];if(!c)continue;
  /* Menu keyboard controls: W/S move, Enter/Space select, 1-4 jump. */
  if(page==0){
-  if((c=='w'||c=='W')&&selected>0)selected--;
-  else if((c=='s'||c=='S')&&selected<3)selected++;
+  if((c=='w'||c=='W'||c=='k'||c=='K')&&selected>0)selected--;
+  else if((c=='s'||c=='S'||c=='j'||c=='J')&&selected<3)selected++;
   else if(c>='1'&&c<='4')selected=(int)(c-'1');
   else if(c==13||c==' '){page=selected+1;typed_len=0;typed[0]=0;}
  }else if(c==0x1B){page=0;}
- else if(c==8||c==127){if(page==2&&typed_len)typed[--typed_len]=0;}
- else if(c==13){if(page==2){typed_len=0;typed[0]=0;}}
- else if(c>=32&&c<127&&page==2&&typed_len<90){typed[typed_len++]=(char)c;typed[typed_len]=0;}
+ else if(c==8||c==127){if(page==3&&typed_len)typed[--typed_len]=0;}
+ else if(c==13){if(page==3){typed_len=0;typed[0]=0;}}
+ else if(c>=32&&c<127&&page==3&&typed_len<90){typed[typed_len++]=(char)c;typed[typed_len]=0;}
  }}
 }
 int main(void){
