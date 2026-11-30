@@ -116,7 +116,7 @@ static void draw(int n){
   rect(p,54,125,sw-108,2,0x0033445D);
   for(i=0;i<6;i++){panel(p,54,y+i*78,sw-108,65,i==selected);txt(p,82,y+10+i*78,3,i==selected?accents[theme]:0x00F3F6FF,names[i]);txt(p,420,y+22+i*78,1,0x008A9AB5,sub[i]);}
   panel(p,sw-320,32,265,72,0);snprintf(st,sizeof(st),"NIVEL %u  /  %u XP",level,xp);txt(p,sw-296,49,2,0x00D69AFF,st);txt(p,sw-296,78,1,0x008A9AB5,"PROGRESSO SALVO");
-  txt(p,sw-300,112,1,font_status==0?0x005BE3A4:0x00FF8A9B,font_status==0?"FREETYPE: OK":"FONTE: FALLBACK");
+  if(font_status==0)txt(p,sw-300,112,1,0x005BE3A4,"FREETYPE: OK");else{snprintf(st,sizeof(st),"FONTE ERRO %d",-font_status);txt(p,sw-300,112,1,0x00FF8A9B,st);}
   txt(p,58,sh-35,1,0x008A9AB5,"SETAS: NAVEGAR  ENTER/X: SELECIONAR  CIRCULO: VOLTAR  START: PAUSAR");
  }else if(page==1||page==3){
   int is_academy=(page==3);target=lessons[is_academy?(academy_step%5):0];
