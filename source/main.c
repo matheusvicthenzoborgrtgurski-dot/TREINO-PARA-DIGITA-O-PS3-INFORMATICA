@@ -126,17 +126,22 @@ static void draw(int n){
   txt(p,80,488,2,0x005BE3A4,"INDICADORES: F E J  |  POLEGARES: ESPACO");txt(p,80,528,2,0x008A9AB5,"ABNT2: PRATIQUE TAMBEM Ç E ACENTOS");txt(p,80,563,2,0x008A9AB5,"USE OS DEDOS SEM OLHAR PARA O TECLADO");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
  }else if(page==2){
-  txt(p,52,38,4,0x00F3F6FF,"GUIA DOS DEDOS");
-  txt(p,55,88,2,0x0000D7FF,"MAPA DO TECLADO ABNT2");
-  panel(p,48,140,sw-96,470,0);
-  txt(p,78,174,3,0x00F3F6FF,"FILEIRA SUPERIOR");
-  keyrow(p,110,230,"Q W E R T Y U I O P",3);
-  txt(p,78,300,3,0x0000D7FF,"FILEIRA CENTRAL");
-  keyrow(p,110,350,"A S D F G H J K L",3);
-  txt(p,78,420,3,0x00F3F6FF,"FILEIRA INFERIOR");
-  keyrow(p,170,470,"Z X C V B N M",3);
-  txt(p,78,530,2,0x005BE3A4,"INDICADORES EM F E J / POLEGARES NO ESPACO");
-  txt(p,78,565,2,0x008A9AB5,"TECLA CEDILHA E ACENTOS: ABNT2");
+  txt(p,52,30,4,0x00F3F6FF,"GUIA DOS DEDOS");
+  txt(p,55,78,2,0x0000D7FF,"MAPA VISUAL DE POSICIONAMENTO / ABNT2");
+  panel(p,48,122,sw-96,470,0);
+  txt(p,78,150,3,0x00F3F6FF,"POSICIONE OS DEDOS NESTAS TECLAS");
+  /* Color groups identify which finger should press each key. */
+  { const u32 colors[8]={0x00FF8A9B,0x00FFB45C,0x00F5D76E,0x005BE3A4,0x0000D7FF,0x007D9CFF,0x00B58CFF,0x00E18CFF};
+    const char *labels[8]={"MINIMO E","ANELAR E","MEDIO E","INDICADOR E","INDICADOR D","MEDIO D","ANELAR D","MINIMO D"};
+    int i; for(i=0;i<8;i++){int x=78+(i%4)*274;int y=205+(i/4)*42;rect(p,x,y,18,18,colors[i]);txt(p,x+28,y+3,1,0x00F3F6FF,labels[i]);}
+  }
+  txt(p,78,310,2,0x0000D7FF,"FILEIRA SUPERIOR");
+  keyrow(p,110,345,"Q W E R T Y U I O P",3);
+  txt(p,78,405,2,0x0000D7FF,"FILEIRA CENTRAL");
+  keyrow(p,110,438,"A S D F G H J K L",3);
+  txt(p,78,498,2,0x0000D7FF,"FILEIRA INFERIOR");
+  keyrow(p,170,530,"Z X C V B N M",3);
+  txt(p,78,570,1,0x005BE3A4,"INDICADORES: F/J  |  POLEGARES: ESPACO  |  ABNT2: Ç E ACENTOS");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
  }else if(page==3){
   txt(p,52,30,4,0x00F3F6FF,"TREINO LIVRE");
