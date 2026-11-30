@@ -250,7 +250,7 @@ int main(void){
    if((now&1)&&!(last&1)&&page==0&&selected>0)selected--;
    if((now&2)&&!(last&2)&&page==0&&selected<5)selected++;
    if((now&4)&&!(last&4)){if(page==0){if(selected==5){save_progress();run=0;}else{page=selected+1;reset_session();}}else if(page==5){theme=(theme+1)%4;save_progress();}else if(page==1||page==3)reset_session();}
-   if(now&8){hold_circle++;if(hold_circle>=180){save_progress();run=0;}}else{if((last&8)&&page)page=0;hold_circle=0;}
+   if(now&8){hold_circle++;if(hold_circle>=180){save_progress();run=0;}}else{if((last&8)&&page){page=0;paused=0;}hold_circle=0;}
    if((now&16)&&!(last&16)){if(page==1||page==3)paused=!paused;else if(page==0){save_progress();run=0;}}last=now;
   }}
   if(!paused&&(page==1||page==3))session_frames++;
