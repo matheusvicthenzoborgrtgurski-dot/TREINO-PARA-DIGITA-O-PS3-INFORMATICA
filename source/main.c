@@ -143,7 +143,22 @@ static void draw(int n){
  if(paused){rect(p,sw/2-190,sh/2-55,380,110,0x00101A2B);rect(p,sw/2-190,sh/2-55,380,3,accents[theme]);txt(p,sw/2-90,sh/2-8,3,0x00F3F6FF,"PAUSADO");txt(p,sw/2-150,sh/2+25,1,0x008A9AB5,"START: CONTINUAR");}
  fb_present(n);
 }
-static void init_kb(void){u32 p;if(ioKbInit(MAX_KB_PORT_NUM)!=0)return;keyboard_ok=1;for(p=0;p<MAX_KB_PORT_NUM;p++){(void)ioKbSetReadMode(p,KB_RMODE_INPUTCHAR);(void)ioKbSetCodeType(p,KB_CODETYPE_ASCII);(void)ioKbClearBuf(p);}}
+static KbMapping kb_mapping[MAX_KB_PORT_NUM];
+static void init_kb(void){
+ u32 p;
+ if(ioKbInit(MAX_KB_PORT_NUM)!=0)return;
+ keyboard_ok=1;
+ for(p=0;p<MAX_KB_PORT_NUM;p++){
+  KbConfig cfg;
+  memset(&cfg,0,sizeof(cfg));
+  kb_mapping[p]=KB_MAPPING_101;
+  if(ioKbGetConfiguration(p,&cfg)==0&&cfg.mapping<=KB_MAPPING_CANADIAN_FRENCH_SWITZERLAND)
+   kb_mapping[p]=(KbMapping)cfg.mapping;
+  (void)ioKbSetReadMode(p,KB_RMODE_PACKET);
+  (void)ioKbSetCodeType(p,KB_CODETYPE_RAW);
+  (void)ioKbClearBuf(p);
+ }
+}
 static void type_char(u16 c){
  const char*target=(page==3)?lessons[academy_step%5]:lessons[0];
  if(typed_len>=500)return;
@@ -152,16 +167,79 @@ static void type_char(u16 c){
  total_keys++;typed[typed_len++]=(char)c;typed[typed_len]=0;
  if(typed_len>=(int)strlen(target)){if(page==3){academy_step++;trophies++;xp+=25;}if(xp>=level*100){xp-=level*100;level++;}save_progress();reset_session();}
 }
+/* Trata a tecla física já separada em código bruto e caractere convertido. */
+static void handle_keyboard_key(u16 raw,u16 ch){
+ int is_enter=(raw==KB_RAWKEY_ENTER||raw==KB_RAWKEY_KPAD_ENTER||ch==13||ch==10);
+ int is_escape=(raw==KB_RAWKEY_ESC||raw==KB_RAWKEY_ESCAPE||ch==27);
+ int is_back=(raw==KB_RAWKEY_BS||ch==8||ch==127);
+ if(raw==KB_RAWKEY_UP_ARROW||ch==0x1001){
+  if(page==0&&selected>0)selected--;
+  return;
+ }
+ if(raw==KB_RAWKEY_DOWN_ARROW||ch==0x1002){
+  if(page==0&&selected<5)selected++;
+  return;
+ }
+ if(raw==KB_RAWKEY_LEFT_ARROW){
+  if(page==1){/* treino livre: mantém o texto atual; seta esquerda não apaga texto */ }
+  else if(page==5){theme=(theme+3)%4;save_progress();}
+  return;
+ }
+ if(raw==KB_RAWKEY_RIGHT_ARROW){
+  if(page==5){theme=(theme+1)%4;save_progress();}
+  return;
+ }
+ if(is_escape){
+  if(page==1||page==3)paused=!paused;
+  else if(page!=0)page=0;
+  return;
+ }
+ if(is_enter){
+  if(page==0){
+   if(selected==5){save_progress();exit(0);}
+   page=selected+1;paused=0;reset_session();
+  }else if(page==5){theme=(theme+1)%4;save_progress();}
+  else if(page==1||page==3){if(paused)paused=0;else reset_session();}
+  return;
+ }
+ if(is_back){
+  if((page==1||page==3)&&typed_len>0){typed[--typed_len]=0;}
+  return;
+ }
+ /* WASD/JKL continuam como alternativa de navegação no menu. */
+ if(page==0&&(ch=='w'||ch=='W'||ch=='k'||ch=='K')){if(selected>0)selected--;return;}
+ if(page==0&&(ch=='s'||ch=='S'||ch=='j'||ch=='J')){if(selected<5)selected++;return;}
+ if(page==1||page==3){
+  if(paused)return;
+  if(ch>=32&&ch<127)type_char(ch);
+ }
+}
 static void poll_kb(void){
- KbInfo info;u32 port;if(!keyboard_ok)return;memset(&info,0,sizeof(info));if(ioKbGetInfo(&info)!=0)return;keyboard_ok=info.connected>0;
- for(port=0;port<MAX_KB_PORT_NUM;port++){KbData d;int k;if(!info.status[port])continue;memset(&d,0,sizeof(d));if(ioKbRead(port,&d)!=0)continue;
- for(k=0;k<d.nb_keycode&&k<MAX_KEYCODES;k++){u16 c=d.keycode[k];if(!c)continue;
- if(page==0){if((c=='w'||c=='W'||c=='k'||c=='K')&&selected>0)selected--;else if((c=='s'||c=='S'||c=='j'||c=='J')&&selected<5)selected++;else if(c==13||c==' '){if(selected==5){save_progress();exit(0);}page=selected+1;reset_session();}}
- else if(c==0x1B){if(page==1||page==3)paused=!paused;else page=0;}
- else if(c==8||c==127){if((page==1||page==3)&&typed_len){typed[--typed_len]=0;}}
- else if(c==13){if(page==1||page==3)reset_session();else if(page==5){theme=(theme+1)%4;save_progress();}}
- else if(c>=32&&c<127&&(page==1||page==3)&&!paused)type_char(c);
- }}
+ KbInfo info;
+ u32 port;
+ if(!keyboard_ok)return;
+ memset(&info,0,sizeof(info));
+ if(ioKbGetInfo(&info)!=0)return;
+ keyboard_ok=info.connected>0;
+ for(port=0;port<MAX_KB_PORT_NUM;port++){
+  KbData d;
+  int k;
+  if(!info.status[port])continue;
+  memset(&d,0,sizeof(d));
+  if(ioKbRead(port,&d)!=0)continue;
+  if(d.nb_keycode<0)d.nb_keycode=0;
+  if(d.nb_keycode>MAX_KEYCODES)d.nb_keycode=MAX_KEYCODES;
+  for(k=0;k<d.nb_keycode;k++){
+   u16 raw=d.keycode[k];
+   u16 code;
+   if(raw==KB_RAWKEY_NO_EVENT)continue;
+   /* No modo RAW, ESC/ENTER/setas têm códigos próprios.
+      As demais teclas são convertidas conforme o mapa do teclado conectado. */
+   if(raw&KB_RAWDAT)raw=(u16)(raw&~KB_RAWDAT);
+   code=ioKbCnvRawCode(kb_mapping[port],d.mkey,d.led,raw);
+   handle_keyboard_key(raw,code);
+  }
+ }
 }
 int main(void){
  u16 w=0,h=0;padInfo pi;padData pd;unsigned last=0,hold_circle=0;int buf=0,run=1;
