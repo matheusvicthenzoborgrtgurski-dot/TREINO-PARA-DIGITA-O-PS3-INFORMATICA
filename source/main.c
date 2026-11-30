@@ -190,7 +190,7 @@ static void handle_keyboard_key(u16 raw,u16 ch){
   return;
  }
  if(is_escape){
-  if(page==1||page==3)paused=!paused;
+  if(page==1||page==3){if(paused){paused=0;page=0;}else paused=1;}
   else if(page!=0)page=0;
   return;
  }
