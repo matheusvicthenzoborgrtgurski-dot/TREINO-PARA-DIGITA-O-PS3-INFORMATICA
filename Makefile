@@ -14,10 +14,10 @@ ICON0 := data/ICON0.PNG
 SFOXML := data/sfo.xml
 BUILDDIR := build
 
-OFILES := source/main.o source/fb.o
-CFLAGS = -O2 -g -Wall -Wextra -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC)
-LDFLAGS = $(MACHDEP) $(LIBPSL1GHT_LIB) -Wl,-Map,$(TARGET).map
-LIBS := -lgcm_sys -lrsx -lsysutil -lio -lrt -llv2 -lm
+OFILES := source/main.o source/fb.o source/font.o
+CFLAGS = -O2 -g -Wall -Wextra -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC) -I$(PORTLIBS)/include
+LDFLAGS = $(MACHDEP) $(LIBPSL1GHT_LIB) -L$(PORTLIBS)/lib -Wl,-Map,$(TARGET).map
+LIBS := -lfreetype -lz -lgcm_sys -lrsx -lsysutil -lio -lrt -llv2 -lm
 
 include $(PSL1GHT)/ppu_rules
 export LD := $(CC)

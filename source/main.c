@@ -9,6 +9,7 @@
 #include <io/kb.h>
 #include <sysutil/sysutil.h>
 #include "fb.h"
+#include "font.h"
 
 static const char FONT_INDEX[] = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-.:/!?";
 
@@ -256,7 +257,7 @@ static void poll_kb(void){
 }
 int main(void){
  u16 w=0,h=0;padInfo pi;padData pd;unsigned last=0,hold_circle=0;int buf=0,run=1;
- if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);load_progress();init_kb();draw(buf);
+ if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);load_progress();init_kb();(void)font_runtime_init();draw(buf);
  while(run){memset(&pi,0,sizeof(pi));if(ioPadGetInfo(&pi)==0&&pi.status[0]){
   memset(&pd,0,sizeof(pd));if(ioPadGetData(0,&pd)==0&&pd.len>0){unsigned now=0;
    if(pd.BTN_UP)now|=1;if(pd.BTN_DOWN)now|=2;if(pd.BTN_CROSS)now|=4;if(pd.BTN_CIRCLE)now|=8;if(pd.BTN_START)now|=16;
@@ -269,5 +270,5 @@ int main(void){
   if(!paused&&(page==1||page==3))session_frames++;
   poll_kb();sysUtilCheckCallback();buf^=1;draw(buf);usleep(16000);
  }
- save_progress();if(keyboard_ok)(void)ioKbEnd();(void)ioPadEnd();fb_shutdown();return 0;
+ save_progress();font_runtime_shutdown();if(keyboard_ok)(void)ioKbEnd();(void)ioPadEnd();fb_shutdown();return 0;
 }
