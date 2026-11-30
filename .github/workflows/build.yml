@@ -73,6 +73,58 @@ jobs:
             "$RUNNER_TEMP/freetype_probe.c" -L"$PS3DEV/portlibs/ppu/lib" \
             -lfreetype -lz -o "$RUNNER_TEMP/freetype_probe.elf"
           echo "FreeType PPU probe compiled successfully."
+
+          echo "Checking PPU zlib headers and link..."
+          Z_INC="$PS3DEV/portlibs/ppu/include"
+          Z_LIB="$PS3DEV/portlibs/ppu/lib/libz.a"
+          test -f "$Z_INC/zlib.h"
+          test -f "$Z_LIB"
+          cat > "$RUNNER_TEMP/zlib_probe.c" <<'EOF'
+          #include <zlib.h>
+          int main(void) {
+              const char input[] = "PS3 TYPING MASTER";
+              unsigned char output[128];
+              uLongf output_size = sizeof(output);
+              return compress(output, &output_size,
+                              (const Bytef *)input, sizeof(input)) == Z_OK ? 0 : 1;
+          }
+          EOF
+          ppu-gcc -I"$Z_INC" "$RUNNER_TEMP/zlib_probe.c" \\
+            -L"$PS3DEV/portlibs/ppu/lib" -lz -o "$RUNNER_TEMP/zlib_probe.elf"
+          echo "zlib PPU probe compiled successfully."
+
+          echo "Checking PPU libpng headers and link..."
+          PNG_INC="$PS3DEV/portlibs/ppu/include"
+          PNG_LIB="$PS3DEV/portlibs/ppu/lib/libpng.a"
+          for path in "$PNG_INC/png.h" "$PNG_LIB" "$Z_LIB"; do
+            if [ -f "$path" ]; then echo "FOUND: $path"; else echo "MISSING: $path"; fi
+          done
+          test -f "$PNG_INC/png.h"
+          test -f "$PNG_LIB"
+          cat > "$RUNNER_TEMP/png_probe.c" <<'EOF'
+          #include <png.h>
+          int main(void) {
+              return png_access_version_number() == 0 ? 1 : 0;
+          }
+          EOF
+          ppu-gcc -I"$PNG_INC" "$RUNNER_TEMP/png_probe.c" \\
+            -L"$PS3DEV/portlibs/ppu/lib" -lpng -lz \\
+            -o "$RUNNER_TEMP/png_probe.elf"
+          echo "libpng PPU probe compiled and linked successfully."
+
+          echo "Checking optional PS3 PNGDEC header..."
+          if [ -f "$PS3DEV/ppu/include/pngdec/pngdec.h" ]; then
+            echo "FOUND: $PS3DEV/ppu/include/pngdec/pngdec.h"
+            cat > "$RUNNER_TEMP/pngdec_probe.c" <<'EOF'
+          #include <pngdec/pngdec.h>
+          int main(void) { return 0; }
+          EOF
+            ppu-gcc -I"$PS3DEV/ppu/include" -c "$RUNNER_TEMP/pngdec_probe.c" \\
+              -o "$RUNNER_TEMP/pngdec_probe.o"
+            echo "PNGDEC header compile probe succeeded (no link assumed)."
+          else
+            echo "PNGDEC header not present; app will use PPU libpng instead."
+          fi
       - name: Generate XMB icon
         run: |
           python3 -m pip install --user pillow
