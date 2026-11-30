@@ -103,14 +103,28 @@ static void txt_wrap_scroll(u32*p,int x,int y,int z,u32 color,const char*s,int m
  }
 }
 static void panel(u32*p,int x,int y,int w,int h,int active){
- rect(p,x,y,w,h,active?0x00263855:0x00131E31);rect(p,x,y,w,3,active?0x0000D7FF:0x0033445D);
+ /* Layered panels: subtle depth, thin outline and a crisp focus accent. */
+ rect(p,x+4,y+5,w,h,0x00030610);
+ rect(p,x,y,w,h,active?0x001B2A43:0x00101A2B);
+ rect(p,x,y,w,2,active?0x0000D7FF:0x0033445D);
+ rect(p,x,y+h-2,w,2,0x00202D43);
+ rect(p,x,y,2,h,0x00202D43);
+ rect(p,x+w-2,y,2,h,0x00202D43);
+ if(active) rect(p,x+2,y+2,4,h-4,0x009B62FF);
 }
 static void keyrow(u32*p,int x,int y,const char*s,int z){
  int i;for(i=0;s[i];i++){rect(p,x+i*z*8,y,z*7,z*7,0x002A3850);rect(p,x+i*z*8,y,z*7,2,0x0000BFE8);txt(p,x+i*z*8+2*z,y+z,z,0x00F3F6FF,(char[]){s[i],0});}
 }
 static void draw(int n){
  u32*p=fb_buffer_ptr(n);int i,y=205;if(!p)return;
- rect(p,0,0,sw,sh,0x00070B16);rect(p,0,0,sw,7,0x009B62FF);
+ /* Deep navy vertical gradient gives the interface more depth at 720p. */
+ for(i=0;i<sh;i++){
+  u32 shade=(u32)(i*7/(sh?sh:1));
+  u32 color=0x00070B16u+(shade<<16)+(shade<<8)+(shade/2);
+  rect(p,0,i,sw,1,color);
+ }
+ rect(p,0,0,sw,7,0x009B62FF);
+ rect(p,0,7,sw,2,0x003A285A);
  if(page==0){
   const char*names[]={"ACADEMIA","GUIA DOS DEDOS","TREINO LIVRE","DESAFIOS"};
   const char*sub[]={"Aulas passo a passo para aprender a digitar.","Posicao correta de cada dedo no teclado.","Pratique com seu teclado USB ou Bluetooth.","Velocidade, precisao e evolucao."};
