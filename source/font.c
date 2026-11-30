@@ -152,7 +152,7 @@ int font_draw_text(unsigned int *pixels, int width, int height,
         FT_GlyphSlot slot;
         unsigned int ch = *cursor;
 
-        if (ch == '\\n') {
+        if (ch == '\n') {
             y += (int)pixel_size + 3;
             x = start_x;
             previous = 0;
