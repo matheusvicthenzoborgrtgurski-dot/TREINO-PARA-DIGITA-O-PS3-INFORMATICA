@@ -1,5 +1,6 @@
 /* PS3 TYPING MASTER - native PSL1GHT prototype */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
 #include <unistd.h>
@@ -118,7 +119,7 @@ static void draw(int n){
   snprintf(st,sizeof(st),"%u",hits);txt(p,82,495,3,0x005BE3A4,st);txt(p,82,540,1,0x008A9AB5,"ACERTOS");
   snprintf(st,sizeof(st),"%u",mistakes);txt(p,sw/3+50,495,3,0x00FF8A9B,st);txt(p,sw/3+50,540,1,0x008A9AB5,"ERROS");
   {unsigned accuracy=total_keys?(hits*100)/total_keys:100;snprintf(st,sizeof(st),"%u%%",accuracy);txt(p,2*sw/3+25,495,3,accents[theme],st);txt(p,2*sw/3+25,540,1,0x008A9AB5,"PRECISAO");}
-  {unsigned mins=session_frames/3600;unsigned wpm=mins?(hits/5)/mins:(hits/5);snprintf(st,sizeof(st),"WPM: %u     COMBO: %u     XP: %u",wpm,combo,xp);txt(p,58,590,2,0x00D69AFF,st);}
+  {unsigned wpm=session_frames?(hits*720)/session_frames:0;snprintf(st,sizeof(st),"WPM: %u     COMBO: %u     XP: %u",wpm,combo,xp);txt(p,58,590,2,0x00D69AFF,st);}
   txt(p,58,sh-35,1,0x008A9AB5,"ENTER: PROXIMO TEXTO / REINICIAR  BACKSPACE: APAGAR  ESC/CIRCULO: VOLTAR");
  }else if(page==2){
   txt(p,52,30,4,0x00F3F6FF,"GUIA DE DEDOS");txt(p,55,78,2,accents[theme],"MAPA DE POSICIONAMENTO ABNT2");
