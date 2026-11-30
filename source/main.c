@@ -63,7 +63,7 @@ static const unsigned char FONT_GLYPHS[][7] = {
 #define GLYPH_H 7
 #define GLYPH_ADV 6
 static int sw=1280,sh=720,page=0,selected=0,paused=0;
-static char typed[512]; static int typed_len=0,keyboard_ok=0;
+static char typed[512]; static unsigned short typed_xp[512]; static int typed_len=0,keyboard_ok=0;
 static unsigned int hits=0,mistakes=0,xp=0,combo=0,best_combo=0;
 static unsigned int total_keys=0,level=1,trophies=0,theme=0,academy_step=0;
 static unsigned int session_frames=0;
@@ -71,7 +71,7 @@ static const char *lessons[]={"ASDF JKL ASDF JKL","F J D K S L A ;","QWERTY UIOP
 static const u32 accents[]={0x005BE3D0,0x0000D7FF,0x00B58CFF,0x00FFB45C};
 static void save_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","wb");if(f){u32 d[6]={0x54595031,xp,level,trophies,theme,academy_step};(void)fwrite(d,sizeof(d),1,f);fclose(f);}}
 static void load_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","rb");u32 d[6];if(f){if(fread(d,sizeof(d),1,f)==1&&d[0]==0x54595031){xp=d[1];level=d[2]?d[2]:1;trophies=d[3];theme=d[4]%4;academy_step=d[5];}fclose(f);}}
-static void reset_session(void){typed_len=0;typed[0]=0;hits=mistakes=total_keys=combo=0;session_frames=0;}
+static void reset_session(void){typed_len=0;typed[0]=0;memset(typed_xp,0,sizeof(typed_xp));hits=mistakes=total_keys=combo=0;session_frames=0;}
 
 static void rect(u32*p,int x,int y,int w,int h,u32 c){
  int a,b;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>sw)w=sw-x;if(y+h>sh)h=sh-y;
@@ -161,37 +161,40 @@ static void init_kb(void){
 }
 static void type_char(u16 c){
  const char*target=(page==3)?lessons[academy_step%5]:lessons[0];
+ unsigned short earned=0;
  if(typed_len>=500)return;
- if(typed_len<(int)strlen(target)&&c==(u16)target[typed_len]){hits++;xp+=5;combo++;if(combo>best_combo)best_combo=combo;if(combo&&combo%10==0)xp+=10;}
+ if(c<128)c=(u16)toupper((unsigned char)c);
+ if(typed_len<(int)strlen(target)&&c==(u16)target[typed_len]){hits++;earned=5;xp+=5;combo++;if(combo>best_combo)best_combo=combo;if(combo&&combo%10==0){xp+=10;earned+=10;}}
  else{mistakes++;combo=0;}
- total_keys++;typed[typed_len++]=(char)c;typed[typed_len]=0;
+ total_keys++;typed_xp[typed_len]=earned;typed[typed_len++]=(char)c;typed[typed_len]=0;
  if(typed_len>=(int)strlen(target)){if(page==3){academy_step++;trophies++;xp+=25;}if(xp>=level*100){xp-=level*100;level++;}save_progress();reset_session();}
 }
 /* Trata a tecla física já separada em código bruto e caractere convertido. */
 static void handle_keyboard_key(u16 raw,u16 ch){
- int is_enter=(raw==KB_RAWKEY_ENTER||raw==KB_RAWKEY_KPAD_ENTER||ch==13||ch==10);
- int is_escape=(raw==KB_RAWKEY_ESC||raw==KB_RAWKEY_ESCAPE||ch==27);
- int is_back=(raw==KB_RAWKEY_BS||ch==8||ch==127);
- if(raw==KB_RAWKEY_UP_ARROW||ch==0x1001){
+ u16 key=(u16)(raw&~KB_KEYPAD);
+ int is_enter=(key==KB_RAWKEY_ENTER||key==KB_RAWKEY_KPAD_ENTER||ch==13||ch==10);
+ int is_escape=(key==KB_RAWKEY_ESC||key==KB_RAWKEY_ESCAPE||ch==27);
+ int is_back=(key==KB_RAWKEY_BS||ch==8||ch==127);
+ if(key==KB_RAWKEY_UP_ARROW||ch==0x1001){
   if(page==0&&selected>0)selected--;
   return;
  }
- if(raw==KB_RAWKEY_DOWN_ARROW||ch==0x1002){
+ if(key==KB_RAWKEY_DOWN_ARROW||ch==0x1002){
   if(page==0&&selected<5)selected++;
   return;
  }
- if(raw==KB_RAWKEY_LEFT_ARROW){
-  if(page==1){/* treino livre: mantém o texto atual; seta esquerda não apaga texto */ }
+ if(key==KB_RAWKEY_LEFT_ARROW){
+  if(page==0&&selected>0)selected--;
   else if(page==5){theme=(theme+3)%4;save_progress();}
   return;
  }
- if(raw==KB_RAWKEY_RIGHT_ARROW){
-  if(page==5){theme=(theme+1)%4;save_progress();}
+ if(key==KB_RAWKEY_RIGHT_ARROW){
+  if(page==0&&selected<5)selected++;
+  else if(page==5){theme=(theme+1)%4;save_progress();}
   return;
  }
  if(is_escape){
-  if(page==1||page==3){if(paused){paused=0;page=0;}else paused=1;}
-  else if(page!=0)page=0;
+  if(page!=0){page=0;paused=0;reset_session();}
   return;
  }
  if(is_enter){
@@ -203,7 +206,18 @@ static void handle_keyboard_key(u16 raw,u16 ch){
   return;
  }
  if(is_back){
-  if((page==1||page==3)&&typed_len>0){typed[--typed_len]=0;}
+  if((page==1||page==3)&&typed_len>0){
+   const char*target=(page==3)?lessons[academy_step%5]:lessons[0];
+   typed_len--;
+   if(xp>=typed_xp[typed_len])xp-=typed_xp[typed_len];else xp=0;
+   typed_xp[typed_len]=0;typed[typed_len]=0;
+   hits=mistakes=total_keys=combo=0;
+   {int i;for(i=0;i<typed_len;i++){
+    if(i<(int)strlen(target)&&typed[i]==target[i]){hits++;combo++;if(combo>best_combo)best_combo=combo;}
+    else{mistakes++;combo=0;}
+   }}
+   total_keys=typed_len;
+  }
   return;
  }
  /* WASD/JKL continuam como alternativa de navegação no menu. */
@@ -220,7 +234,6 @@ static void poll_kb(void){
  if(!keyboard_ok)return;
  memset(&info,0,sizeof(info));
  if(ioKbGetInfo(&info)!=0)return;
- keyboard_ok=info.connected>0;
  for(port=0;port<MAX_KB_PORT_NUM;port++){
   KbData d;
   int k;
