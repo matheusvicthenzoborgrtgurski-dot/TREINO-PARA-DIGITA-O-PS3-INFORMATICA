@@ -139,16 +139,27 @@ static void draw(int n){
   txt(p,78,565,2,0x008A9AB5,"TECLA CEDILHA E ACENTOS: ABNT2");
   txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
  }else if(page==3){
-  txt(p,52,38,4,0x00F3F6FF,"TREINO LIVRE");
-  txt(p,55,91,2,0x0000D7FF,"DIGITE A SEQUENCIA ABAIXO");
-  panel(p,52,155,sw-104,390,0);
-  txt(p,86,195,3,0x00F3F6FF,lesson_text);
-  txt(p,86,275,2,0x008A9AB5,"SUA DIGITACAO:");
-  txt_wrap_scroll(p,86,322,3,0x005BE3A4,typed,sw-190,6);
-  { char st[72]; snprintf(st,sizeof(st),"ACERTOS %u  ERROS %u  XP %u",hits,mistakes,xp); txt(p,86,365,2,0x0000D7FF,st); }
-  txt(p,86,425,2,0x00FFB45C,"USE O TECLADO FISICO PARA PRATICAR");
-  txt(p,86,470,1,0x008A9AB5,"BACKSPACE APAGA. ENTER REINICIA. ESC VOLTA. TEXTO ROLA AUTOMATICAMENTE.");
-  txt(p,58,sh-45,1,0x008A9AB5,"CIRCLE: VOLTAR   START: SAIR");
+  txt(p,52,30,4,0x00F3F6FF,"TREINO LIVRE");
+  txt(p,55,78,2,0x0000D7FF,"PRATIQUE NO SEU RITMO  /  TECLADO ABNT2");
+  /* Lesson target is isolated from the typing field. */
+  panel(p,52,122,sw-104,112,0);
+  txt(p,78,143,2,0x008A9AB5,"SEQUENCIA DO EXERCICIO");
+  txt(p,78,180,4,0x00F3F6FF,lesson_text);
+  /* Dedicated typing area: scrolling is clipped by its own short line count. */
+  panel(p,52,252,sw-104,206,1);
+  txt(p,78,272,2,0x0000D7FF,"SUA DIGITACAO");
+  rect(p,72,308,sw-144,128,0x000B1222);
+  rect(p,72,308,sw-144,2,0x003A285A);
+  txt_wrap_scroll(p,90,326,3,0x005BE3A4,typed,sw-200,3);
+  /* Independent status cards, always below the typing viewport. */
+  panel(p,52,480,sw/3-45,92,0);
+  panel(p,sw/3+20,480,sw/3-45,92,0);
+  panel(p,2*sw/3-5,480,sw/3-47,92,0);
+  { char st[32]; snprintf(st,sizeof(st),"%u",hits); txt(p,82,495,3,0x005BE3A4,st); txt(p,82,540,1,0x008A9AB5,"ACERTOS"); }
+  { char st[32]; snprintf(st,sizeof(st),"%u",mistakes); txt(p,sw/3+50,495,3,0x00FFB45C,st); txt(p,sw/3+50,540,1,0x008A9AB5,"ERROS"); }
+  { char st[32]; snprintf(st,sizeof(st),"%u",xp); txt(p,2*sw/3+25,495,3,0x0000D7FF,st); txt(p,2*sw/3+25,540,1,0x008A9AB5,"XP"); }
+  txt(p,58,610,1,0x008A9AB5,"ENTER: NOVO EXERCICIO   BACKSPACE: APAGAR   ESC/CIRCLE: VOLTAR");
+  txt(p,58,sh-45,1,0x008A9AB5,"START: SAIR");
  }else{
   txt(p,52,38,4,0x00F3F6FF,"DESAFIOS");
   panel(p,52,145,sw-104,390,0);
@@ -177,7 +188,7 @@ static void poll_kb(void){
   else if(c==13||c==' '){page=selected+1;typed_len=0;typed[0]=0;}
  }else if(c==0x1B){page=0;}
  else if(c==8||c==127){if(page==3&&typed_len)typed[--typed_len]=0;}
- else if(c==13){if(page==3){typed_len=0;typed[0]=0;}}
+ else if(c==13){if(page==3){typed_len=0;typed[0]=0;hits=0;mistakes=0;}}
  else if(c>=32&&c<127&&page==3&&typed_len<250){if(typed_len<(int)(sizeof(lesson_text)-1)&&c==lesson_text[typed_len]){hits++;xp+=5;}else mistakes++;typed[typed_len++]=(char)c;typed[typed_len]=0;}
  }}
 }
