@@ -67,16 +67,9 @@ int font_runtime_init(void)
         return -(2000 + error);
     }
 
-    /*
-     * Orbitron e opcional: se nao estiver acessivel no PS3,
-     * mantem a Inter ativa para todos os textos e titulos.
-     */
-    error = load_face(&g_orbitron, FONT_ORBITRON_PATH,
-                      FONT_ORBITRON_APPHOME, FONT_ORBITRON_APPHOME_ROOT);
-    if (error != 0) {
-        g_orbitron = NULL;
-        printf("font: Orbitron indisponivel (%d); usando Inter\n", error);
-    }
+    /* Orbitron temporariamente desativada: manter apenas a face Inter
+     * evita inicializacao de uma segunda face durante a recuperacao. */
+    g_orbitron = NULL;
 
     g_font_ready = 1;
     printf("font: Inter TTF carregada; Orbitron opcional\n");
