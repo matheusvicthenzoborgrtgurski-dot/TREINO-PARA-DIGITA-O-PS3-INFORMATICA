@@ -15,7 +15,7 @@ SFOXML := data/sfo.xml
 BUILDDIR := build
 
 # Arquivos copiados para USRDIR dentro do PKG.
-PKGFILES := data/pkg
+PKGFILES := data/package_files
 
 OFILES := source/main.o source/fb.o source/font.o
 CFLAGS = -O2 -g -Wall -Wextra -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC) -I$(PORTLIBS)/include -I$(PORTLIBS)/include/freetype2
