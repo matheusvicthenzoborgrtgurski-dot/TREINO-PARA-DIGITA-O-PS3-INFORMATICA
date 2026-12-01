@@ -8,8 +8,8 @@
 
 #define FONT_INTER_PATH "/dev_hdd0/game/TYPING01/USRDIR/fonts/Inter[opsz,wght].ttf"
 #define FONT_ORBITRON_PATH "/dev_hdd0/game/TYPING01/USRDIR/fonts/Orbitron[wght].ttf"
-#define FONT_INTER_APPHOME "/app_home/USRDIR/fonts/Inter[opsz,wght].ttf"
-#define FONT_ORBITRON_APPHOME "/app_home/USRDIR/fonts/Orbitron[wght].ttf"
+#define FONT_INTER_APPHOME "/app_home/fonts/Inter[opsz,wght].ttf"
+#define FONT_ORBITRON_APPHOME "/app_home/fonts/Orbitron[wght].ttf"
 #define FONT_INTER_ROOT "/dev_hdd0/game/TYPING01/USRDIR/Inter[opsz,wght].ttf"
 #define FONT_ORBITRON_ROOT "/dev_hdd0/game/TYPING01/USRDIR/Orbitron[wght].ttf"
 
