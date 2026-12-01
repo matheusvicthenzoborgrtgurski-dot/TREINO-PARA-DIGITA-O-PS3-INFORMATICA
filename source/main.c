@@ -83,7 +83,7 @@ static void txt(u32*p,int x,int y,int z,u32 c,const char*s){
  int i,j,k,g;
  unsigned int pixel_size=(unsigned int)(8+7*z);
  if(font_runtime_ready() &&
-    font_draw_text(p,sw,sh,x,y,pixel_size,c,s,z>=3)==0)
+    font_draw_text(p,sw,sh,x,y,pixel_size,c,s,z>=3)>=0)
   return;
  /* Fallback bitmap: usado somente se os TTF nao carregarem. */
  for(i=0;s[i];i++){char ch=(char)toupper((unsigned char)s[i]);
