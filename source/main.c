@@ -107,6 +107,17 @@ static void panel(u32*p,int x,int y,int w,int h,int active){
  rect(p,x,y,2,h,0x00202D43);rect(p,x+w-2,y,2,h,0x00202D43);
  if(active)rect(p,x+2,y+2,4,h-4,accents[theme]);
 }
+/* Cartao de menu com foco mais evidente, sem alterar a navegacao. */
+static void menu_panel(u32*p,int x,int y,int w,int h,int active){
+ panel(p,x,y,w,h,active);
+ if(active){
+  /* Contorno fino e trilhos internos na cor do tema atual. */
+  rect(p,x+8,y+5,w-16,1,accents[theme]);
+  rect(p,x+8,y+h-6,w-16,1,0x004B7890);
+  rect(p,x+w-12,y+18,2,29,accents[theme]);
+  rect(p,x+w-18,y+24,2,17,0x004B7890);
+ }
+}
 static void keyrow(u32*p,int x,int y,const char*s,int z){
  int i;for(i=0;s[i];i++){rect(p,x+i*z*8,y,z*7,z*7,0x002A3850);rect(p,x+i*z*8,y,z*7,2,accents[theme]);txt(p,x+i*z*8+2*z,y+z,z,0x00F3F6FF,(char[]){s[i],0});}
 }
@@ -120,7 +131,7 @@ static void draw(int n){
   const char*sub[]={"Letras, palavras e frases no seu ritmo.","Aprenda a posicao correta de cada dedo.","Aulas curtas com progresso por etapas.","Sua galeria de conquistas.","Personalize as cores da interface.","Fechar o aplicativo com seguranca."};
   txt_heading(p,54,35,5,0x00F3F6FF,"PS3 TYPING MASTER");txt(p,58,83,2,accents[theme],"TREINAMENTO DE DIGITACAO / ABNT2");
   rect(p,54,125,sw-108,2,0x0033445D);
-  for(i=0;i<6;i++){panel(p,54,y+i*78,sw-108,65,i==selected);txt(p,82,y+10+i*78,3,i==selected?accents[theme]:0x00F3F6FF,names[i]);txt(p,420,y+22+i*78,1,0x008A9AB5,sub[i]);}
+  for(i=0;i<6;i++){menu_panel(p,54,y+i*78,sw-108,65,i==selected);txt(p,82,y+10+i*78,3,i==selected?accents[theme]:0x00F3F6FF,names[i]);txt(p,420,y+22+i*78,1,0x008A9AB5,sub[i]);if(i==selected)txt(p,sw-150,y+27+i*78,1,accents[theme],"FOCO");}
   panel(p,sw-320,32,265,72,0);snprintf(st,sizeof(st),"NIVEL %u  /  %u XP",level,xp);txt(p,sw-296,49,2,0x00D69AFF,st);txt(p,sw-296,78,1,0x008A9AB5,"PROGRESSO SALVO");
   if(font_status==0){txt(p,sw-300,112,1,0x005BE3A4,"INTER OK / ORBITRON OPCIONAL");font_runtime_open_results(&fs_a,&fs_b,&fs_c);if(fs_a!=0||fs_b!=0||fs_c!=0){snprintf(st,sizeof(st),"ORB A:%d B:%d C:%d",fs_a,fs_b,fs_c);txt(p,54,sh-58,1,0x00FFB45C,st);}}else{snprintf(st,sizeof(st),"FONTE ERRO %d",-font_status);txt(p,sw-300,112,1,0x00FF8A9B,st);font_runtime_open_results(&fs_a,&fs_b,&fs_c);snprintf(st,sizeof(st),"FT A:%d B:%d C:%d",fs_a,fs_b,fs_c);txt(p,54,sh-58,1,0x00FFB45C,st);}
   txt(p,58,sh-35,1,0x008A9AB5,"SETAS: NAVEGAR  ENTER/X: SELECIONAR  CIRCULO: VOLTAR  START: PAUSAR");
