@@ -1,41 +1,96 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <setjmp.h>
 #include <png.h>
 #include <ppu-types.h>
 #include "ui_image.h"
 
 int ui_image_load(UiImage *image, const char *path)
 {
-    png_image png;
-    unsigned char *rgba;
+    FILE *file;
+    png_structp png_ptr;
+    png_infop info_ptr;
+    png_bytep *rows = NULL;
+    unsigned char *rgba = NULL;
+    png_uint_32 width, height, y;
+    int bit_depth, color_type, has_trns;
+
     if (image == NULL || path == NULL)
         return -1;
     memset(image, 0, sizeof(*image));
-    memset(&png, 0, sizeof(png));
-    png.version = PNG_IMAGE_VERSION;
-    if (!png_image_begin_read_from_file(&png, path))
+
+    file = fopen(path, "rb");
+    if (file == NULL)
         return -2;
-    if (png.width == 0 || png.height == 0 ||
-        png.width > 4096 || png.height > 4096) {
-        png_image_free(&png);
+
+    png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    if (png_ptr == NULL) {
+        fclose(file);
         return -3;
     }
-    png.format = PNG_FORMAT_RGBA;
-    rgba = (unsigned char *)malloc(PNG_IMAGE_SIZE(png));
-    if (rgba == NULL) {
-        png_image_free(&png);
+    info_ptr = png_create_info_struct(png_ptr);
+    if (info_ptr == NULL) {
+        png_destroy_read_struct(&png_ptr, NULL, NULL);
+        fclose(file);
         return -4;
     }
-    if (!png_image_finish_read(&png, NULL, rgba, 0, NULL)) {
-        free(rgba);
-        png_image_free(&png);
+
+    if (setjmp(png_jmpbuf(png_ptr))) {
+        if (rows != NULL) free(rows);
+        if (rgba != NULL) free(rgba);
+        png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+        fclose(file);
         return -5;
     }
-    image->width = png.width;
-    image->height = png.height;
+
+    png_init_io(png_ptr, file);
+    png_read_info(png_ptr, info_ptr);
+    width = png_get_image_width(png_ptr, info_ptr);
+    height = png_get_image_height(png_ptr, info_ptr);
+    bit_depth = png_get_bit_depth(png_ptr, info_ptr);
+    color_type = png_get_color_type(png_ptr, info_ptr);
+    has_trns = png_get_valid(png_ptr, info_ptr, PNG_INFO_tRNS) != 0;
+
+    if (width == 0 || height == 0 || width > 4096 || height > 4096)
+        png_error(png_ptr, "unsupported PNG dimensions");
+
+    if (bit_depth == 16)
+        png_set_strip_16(png_ptr);
+    if (color_type == PNG_COLOR_TYPE_PALETTE)
+        png_set_palette_to_rgb(png_ptr);
+    if (color_type == PNG_COLOR_TYPE_GRAY && bit_depth < 8)
+        png_set_expand_gray_1_2_4_to_8(png_ptr);
+    if (has_trns)
+        png_set_tRNS_to_alpha(png_ptr);
+    if (color_type == PNG_COLOR_TYPE_GRAY ||
+        color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
+        png_set_gray_to_rgb(png_ptr);
+    if ((color_type & PNG_COLOR_MASK_ALPHA) == 0 && !has_trns)
+        png_set_filler(png_ptr, 0xFF, PNG_FILLER_AFTER);
+
+    (void)png_set_interlace_handling(png_ptr);
+    png_read_update_info(png_ptr, info_ptr);
+    if (png_get_rowbytes(png_ptr, info_ptr) != width * 4)
+        png_error(png_ptr, "unexpected RGBA row size");
+
+    rgba = (unsigned char *)malloc((size_t)width * (size_t)height * 4);
+    rows = (png_bytep *)malloc((size_t)height * sizeof(png_bytep));
+    if (rgba == NULL || rows == NULL)
+        png_error(png_ptr, "out of memory");
+
+    for (y = 0; y < height; ++y)
+        rows[y] = rgba + (size_t)y * (size_t)width * 4;
+    png_read_image(png_ptr, rows);
+    png_read_end(png_ptr, info_ptr);
+
+    free(rows);
+    png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+    fclose(file);
+
+    image->width = width;
+    image->height = height;
     image->rgba = rgba;
-    png_image_free(&png);
     return 0;
 }
 
