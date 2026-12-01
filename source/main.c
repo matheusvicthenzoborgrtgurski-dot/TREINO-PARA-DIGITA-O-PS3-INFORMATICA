@@ -263,9 +263,20 @@ static void mouse_click_action(void){
    if(selected==5){save_progress();mouse_exit_requested=1;return;}
    page=selected+1;paused=0;reset_session();
   }
-  /* Cartoes centrais tambem abrem as atividades correspondentes. */
-  else if(mouse_x>=side+28&&mouse_y>=282&&mouse_y<394){page=1;selected=0;reset_session();}
-  else if(mouse_x>=side+28&&mouse_y>=410&&mouse_y<522){page=3;selected=1;reset_session();}
+  /* Cartoes centrais abrem a atividade correspondente. */
+  else{
+   int right=sw/5;if(right<220)right=220;if(right>300)right=300;
+   int cx=side+28,cw=sw-side-right-56,cardw=(cw-22)/2;
+   if(mouse_y>=282&&mouse_y<394&&mouse_x>=cx&&mouse_x<cx+cw){
+    if(mouse_x<cx+cardw){selected=0;page=1;}
+    else{selected=1;page=2;}
+    reset_session();
+   }else if(mouse_y>=410&&mouse_y<522&&mouse_x>=cx&&mouse_x<cx+cw){
+    if(mouse_x<cx+cardw){selected=2;page=3;}
+    else{selected=3;page=4;}
+    reset_session();
+   }
+  }
  }else if(mouse_x>=sw-180&&mouse_x<sw-40&&mouse_y>=18&&mouse_y<75){mouse_back();}
  else if(page==5&&mouse_y>=145&&mouse_y<535){theme=(theme+1)%4;save_progress();}
  else if((page==1||page==3)&&mouse_x>sw-180&&mouse_y<90){paused=!paused;}
