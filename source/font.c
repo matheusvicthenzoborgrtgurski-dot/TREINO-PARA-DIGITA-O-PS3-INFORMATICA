@@ -88,7 +88,7 @@ int font_runtime_init(void)
     error = load_face_memory(&g_inter, &g_inter_data,
                              FONT_INTER_PATH, FONT_INTER_APPHOME, FONT_INTER_ROOT);
     if (error != 0) {
-        printf("font: Inter memory load failed (%d)\\n", error);
+        printf("font: Inter memory load failed (%d)\n", error);
         font_runtime_shutdown();
         return -(2000 + error);
     }
@@ -96,7 +96,7 @@ int font_runtime_init(void)
     error = load_face_memory(&g_orbitron, &g_orbitron_data,
                              FONT_ORBITRON_PATH, FONT_ORBITRON_APPHOME, FONT_ORBITRON_ROOT);
     if (error != 0) {
-        printf("font: Orbitron memory load failed (%d)\\n", error);
+        printf("font: Orbitron memory load failed (%d)\n", error);
         font_runtime_shutdown();
         return -(3000 + error);
     }
