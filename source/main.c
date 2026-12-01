@@ -147,15 +147,74 @@ static void draw(int n){
  for(i=0;i<sh;i++){u32 v=(u32)(i*7/(sh?sh:1));rect(p,0,i,sw,1,0x00070B16u+(v<<16)+(v<<8)+(v/2));}
  rect(p,0,0,sw,7,0x009B62FF);rect(p,0,7,sw,2,0x003A285A);
  if(page==0){
-  const char*names[]={"TREINO LIVRE","GUIA DE DEDOS","ACADEMIA","TROFEUS","CONFIGURACOES","SAIR"};
-  const char*sub[]={"Letras, palavras e frases no seu ritmo.","Aprenda a posicao correta de cada dedo.","Aulas curtas com progresso por etapas.","Sua galeria de conquistas.","Personalize as cores da interface.","Fechar o aplicativo com seguranca."};
-  txt_heading(p,54,35,5,0x00F3F6FF,"PS3 TYPING MASTER");txt(p,58,83,2,accents[theme],"TREINAMENTO DE DIGITACAO / ABNT2");
-  rect(p,54,125,sw-108,2,0x0033445D);
-  for(i=0;i<6;i++){menu_panel(p,54,y+i*78,sw-108,65,i==selected);txt(p,82,y+10+i*78,3,i==selected?accents[theme]:0x00F3F6FF,names[i]);txt(p,420,y+22+i*78,1,0x008A9AB5,sub[i]);if(i==selected)txt(p,sw-150,y+27+i*78,1,accents[theme],"FOCO");}
-  panel(p,sw-320,32,265,72,0);snprintf(st,sizeof(st),"NIVEL %u  /  %u XP",level,xp);txt(p,sw-296,49,2,0x00D69AFF,st);txt(p,sw-296,78,1,0x008A9AB5,"PROGRESSO SALVO");
-  if(font_status==0){txt(p,sw-300,112,1,0x005BE3A4,"INTER OK / ORBITRON OPCIONAL");font_runtime_open_results(&fs_a,&fs_b,&fs_c);if(fs_a!=0||fs_b!=0||fs_c!=0){snprintf(st,sizeof(st),"ORB A:%d B:%d C:%d",fs_a,fs_b,fs_c);txt(p,54,sh-58,1,0x00FFB45C,st);}}else{snprintf(st,sizeof(st),"FONTE ERRO %d",-font_status);txt(p,sw-300,112,1,0x00FF8A9B,st);font_runtime_open_results(&fs_a,&fs_b,&fs_c);snprintf(st,sizeof(st),"FT A:%d B:%d C:%d",fs_a,fs_b,fs_c);txt(p,54,sh-58,1,0x00FFB45C,st);}
-  txt(p,58,sh-35,1,0x008A9AB5,"SETAS: NAVEGAR  ENTER/X: SELECIONAR  CIRCULO: VOLTAR  START: PAUSAR");
- }else if(page==1||page==3){
+  const char*names[]={"INICIO","TREINO LIVRE","GUIA DE DEDOS","ACADEMIA","TROFEUS","CONFIGURACOES","SAIR"};
+  const char*sub[]={"Visao geral do seu treinamento","Pratique letras, palavras e frases","Veja o posicionamento das maos","Avance pelas licoes por etapas","Acompanhe suas conquistas","Personalize a aparencia"};
+  int side=sw/5; if(side<220)side=220; if(side>300)side=300;
+  int right=sw/5; if(right<220)right=220; if(right>300)right=300;
+  int cx=side+28,cw=sw-side-right-56;
+  int cardw=(cw-22)/2;
+  int nav_y=145,nav_h=55;
+  /* Barra lateral fixa */
+  rect(p,0,0,side,sh,0x00100D1B);
+  rect(p,side-2,0,2,sh,0x003A285A);
+  txt_heading(p,28,34,3,0x00F3F6FF,"TYPING");
+  txt(p,30,70,1,accents[theme],"MASTER / PS3");
+  rect(p,24,108,side-48,2,0x0033445D);
+  for(i=0;i<6;i++){
+   int yy=nav_y+i*nav_h;
+   menu_panel(p,18,yy,side-36,46,i==selected);
+   txt(p,38,yy+14,2,i==selected?accents[theme]:0x00D5DCEC,names[i+1]);
+  }
+  rect(p,24,sh-76,side-48,1,0x0033445D);
+  txt(p,30,sh-54,1,0x008A9AB5,"START: PAUSAR");
+  /* Cabecalho e painel central */
+  txt_heading(p,cx,35,4,0x00F3F6FF,"PAINEL INICIAL");
+  txt(p,cx,82,1,0x008A9AB5,"BEM-VINDO AO SEU ESPACO DE TREINAMENTO");
+  panel(p,cx,118,cw,142,1);
+  txt(p,cx+24,143,3,accents[theme],"PRONTO PARA TREINAR?");
+  txt(p,cx+24,184,2,0x00F3F6FF,"Evolua no seu ritmo e acompanhe seu progresso.");
+  txt(p,cx+24,218,1,0x008A9AB5,"ESCOLHA UMA ATIVIDADE NO MENU OU NOS CARTOES ABAIXO");
+  /* Cartoes de acesso rapido */
+  panel(p,cx,282,cardw,112,selected==0);
+  txt(p,cx+20,302,2,accents[theme],"TREINO LIVRE");
+  txt(p,cx+20,340,1,0x00D5DCEC,"Letras, palavras e frases");
+  txt(p,cx+20,363,1,0x008A9AB5,"Pratique sem pressa");
+  panel(p,cx+cardw+22,282,cardw,112,selected==2);
+  txt(p,cx+cardw+42,302,2,accents[theme],"GUIA DE DEDOS");
+  txt(p,cx+cardw+42,340,1,0x00D5DCEC,"Posicao correta das maos");
+  txt(p,cx+cardw+42,363,1,0x008A9AB5,"Conheca cada fileira");
+  panel(p,cx,410,cardw,112,selected==1);
+  txt(p,cx+20,430,2,accents[theme],"ACADEMIA");
+  txt(p,cx+20,468,1,0x00D5DCEC,"Licoes por etapas");
+  txt(p,cx+20,491,1,0x008A9AB5,"Desbloqueie novos desafios");
+  panel(p,cx+cardw+22,410,cardw,112,selected==3);
+  txt(p,cx+cardw+42,430,2,accents[theme],"TROFEUS");
+  txt(p,cx+cardw+42,468,1,0x00D5DCEC,"Suas conquistas");
+  txt(p,cx+cardw+42,491,1,0x008A9AB5,"Acompanhe sua evolucao");
+  /* Painel direito: perfil e progresso */
+  int rx=sw-right+18,rw=right-36;
+  panel(p,rx,118,rw,178,0);
+  txt(p,rx+18,140,2,0x00F3F6FF,"SEU PERFIL");
+  rect(p,rx+18,176,42,42,0x003A285A);
+  txt(p,rx+30,190,2,accents[theme],"P");
+  txt(p,rx+72,180,1,0x00F3F6FF,"JOGADOR");
+  txt(p,rx+72,201,1,0x008A9AB5,"PS3 TYPING MASTER");
+  rect(p,rx+18,238,rw-36,1,0x0033445D);
+  snprintf(st,sizeof(st),"NIVEL %u",level);txt(p,rx+18,252,2,0x00D69AFF,st);
+  panel(p,rx,314,rw,150,0);
+  txt(p,rx+18,336,2,0x00F3F6FF,"PROGRESSO");
+  snprintf(st,sizeof(st),"%u XP",xp);txt(p,rx+18,376,3,0x00D69AFF,st);
+  snprintf(st,sizeof(st),"%u TROFEUS",trophies);txt(p,rx+18,418,1,0x008A9AB5,st);
+  rect(p,rx+18,443,rw-36,5,0x00202D43);
+  rect(p,rx+18,443,(int)((rw-36)*(xp%(level*100))/(level*100)),5,accents[theme]);
+  panel(p,rx,482,rw,70,0);
+  txt(p,rx+16,499,1,0x005BE3A4,"SALVAMENTO LOCAL");
+  txt(p,rx+16,522,1,0x008A9AB5,"PROGRESSO PRESERVADO");
+  /* Rodape com comandos do controle */
+  rect(p,side,sh-42,sw-side,1,0x0033445D);
+  txt(p,side+22,sh-27,1,0x008A9AB5,"SETAS: NAVEGAR   X/ENTER: ABRIR   CIRCULO: VOLTAR   START: PAUSAR");
+  if(font_status!=0){snprintf(st,sizeof(st),"FONTE ERRO %d",-font_status);txt(p,cx,sh-62,1,0x00FF8A9B,st);}
+ }}else if(page==1||page==3){
   int is_academy=(page==3);target=lessons[is_academy?(academy_step%5):0];
   txt_heading(p,52,30,4,0x00F3F6FF,is_academy?"ACADEMIA":"TREINO LIVRE");
   txt(p,55,78,2,accents[theme],is_academy?"DESAFIO POR ETAPAS":"PRATIQUE NO SEU RITMO");
@@ -197,12 +256,16 @@ static KbMapping kb_mapping[MAX_KB_PORT_NUM];
 static void mouse_back(void){if(page!=0){page=0;paused=0;reset_session();}}
 static void mouse_click_action(void){
  if(page==0){
-  int idx=(mouse_y-190)/78;
-  if(mouse_x>=54&&mouse_x<sw-54&&mouse_y>=190&&idx>=0&&idx<6&&mouse_y<190+6*78+65){
+  int side=sw/5;if(side<220)side=220;if(side>300)side=300;
+  int idx=(mouse_y-145)/55;
+  if(mouse_x>=18&&mouse_x<side-18&&mouse_y>=145&&idx>=0&&idx<6&&mouse_y<145+6*55){
    selected=idx;
-   if(selected==5){save_progress();mouse_exit_requested=1;}
+   if(selected==5){save_progress();mouse_exit_requested=1;return;}
    page=selected+1;paused=0;reset_session();
   }
+  /* Cartoes centrais tambem abrem as atividades correspondentes. */
+  else if(mouse_x>=side+28&&mouse_y>=282&&mouse_y<394){page=1;selected=0;reset_session();}
+  else if(mouse_x>=side+28&&mouse_y>=410&&mouse_y<522){page=3;selected=1;reset_session();}
  }else if(mouse_x>=sw-180&&mouse_x<sw-40&&mouse_y>=18&&mouse_y<75){mouse_back();}
  else if(page==5&&mouse_y>=145&&mouse_y<535){theme=(theme+1)%4;save_progress();}
  else if((page==1||page==3)&&mouse_x>sw-180&&mouse_y<90){paused=!paused;}
@@ -223,8 +286,8 @@ static void poll_mouse(void){
  if(data.wheel<0&&page==0&&selected<5)selected++;
  if((mouse_buttons&1)&&!(old_buttons&1))mouse_click_action();
  if((mouse_buttons&2)&&!(old_buttons&2))mouse_back();
- if(page==0&&mouse_y>=190&&mouse_y<190+6*78+65&&mouse_x>=54&&mouse_x<sw-54){
-  int idx=(mouse_y-190)/78;if(idx>=0&&idx<6)selected=idx;
+ if(page==0&&mouse_x>=18&&mouse_x<((sw/5<220)?202:((sw/5>300)?282:sw/5-18))&&mouse_y>=145&&mouse_y<145+6*55){
+  int idx=(mouse_y-145)/55;if(idx>=0&&idx<6)selected=idx;
  }
 }
 static void init_kb(void){
