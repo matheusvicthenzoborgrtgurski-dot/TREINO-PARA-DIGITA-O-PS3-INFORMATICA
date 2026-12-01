@@ -37,29 +37,29 @@ static int load_face_memory(FT_Face *face, FT_Byte **storage,
             break;
     }
     if (file == NULL)
-        return -1;
+        return 1;
 
     if (fseek(file, 0, SEEK_END) != 0) {
         fclose(file);
-        return -2;
+        return 2;
     }
     length = ftell(file);
     if (length <= 0 || fseek(file, 0, SEEK_SET) != 0) {
         fclose(file);
-        return -3;
+        return 3;
     }
 
     *storage = (FT_Byte *)malloc((size_t)length);
     if (*storage == NULL) {
         fclose(file);
-        return -4;
+        return 4;
     }
     got = fread(*storage, 1, (size_t)length, file);
     fclose(file);
     if (got != (size_t)length) {
         free(*storage);
         *storage = NULL;
-        return -5;
+        return 5;
     }
 
     error = FT_New_Memory_Face(g_font_library, *storage, (FT_Long)length, 0, face);
@@ -73,30 +73,30 @@ static int load_face_memory(FT_Face *face, FT_Byte **storage,
 
 int font_runtime_init(void)
 {
-    FT_Error error;
+    int error;
 
     if (g_font_ready)
         return 0;
 
-    error = FT_Init_FreeType(&g_font_library);
+    error = (int)FT_Init_FreeType(&g_font_library);
     if (error != 0) {
         g_font_library = NULL;
         printf("font: FT_Init_FreeType failed (%d)\n", (int)error);
-        return -(1000 + (int)error);
+        return -(1000 + error);
     }
 
     error = load_face(&g_inter, FONT_INTER_PATH, FONT_INTER_FALLBACK);
     if (error != 0) {
         printf("font: Inter TTF load failed (%d)\n", (int)error);
         font_runtime_shutdown();
-        return -(2000 + (int)error);
+        return -(2000 + error);
     }
 
     error = load_face(&g_orbitron, FONT_ORBITRON_PATH, FONT_ORBITRON_FALLBACK);
     if (error != 0) {
         printf("font: Orbitron TTF load failed (%d)\n", (int)error);
         font_runtime_shutdown();
-        return -(3000 + (int)error);
+        return -(3000 + error);
     }
 
     g_font_ready = 1;
