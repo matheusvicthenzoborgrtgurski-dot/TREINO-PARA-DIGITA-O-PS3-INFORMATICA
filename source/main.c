@@ -79,11 +79,11 @@ static void rect(u32*p,int x,int y,int w,int h,u32 c){
  int a,b;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>sw)w=sw-x;if(y+h>sh)h=sh-y;
  for(a=y;a<y+h;a++)for(b=x;b<x+w;b++)p[a*sw+b]=c;
 }
-static void txt(u32*p,int x,int y,int z,u32 c,const char*s){
+static void txt_style(u32*p,int x,int y,int z,u32 c,const char*s,int heading){
  int i,j,k,g;
  unsigned int pixel_size=(unsigned int)(8+7*z);
  if(font_runtime_ready() &&
-    font_draw_text(p,sw,sh,x,y,pixel_size,c,s,z>=3)>=0)
+    font_draw_text(p,sw,sh,x,y,pixel_size,c,s,heading)>=0)
   return;
  /* Fallback bitmap: usado somente se os TTF nao carregarem. */
  for(i=0;s[i];i++){char ch=(char)toupper((unsigned char)s[i]);
@@ -93,6 +93,12 @@ static void txt(u32*p,int x,int y,int z,u32 c,const char*s){
    if(FONT_GLYPHS[g][j]&(1<<(4-k)))rect(p,x+k*z,y+j*z,z,z,c);
   x+=GLYPH_ADV*z;
  }
+}
+static void txt(u32*p,int x,int y,int z,u32 c,const char*s){
+ txt_style(p,x,y,z,c,s,0);
+}
+static void txt_heading(u32*p,int x,int y,int z,u32 c,const char*s){
+ txt_style(p,x,y,z,c,s,1);
 }
 
 static void panel(u32*p,int x,int y,int w,int h,int active){
@@ -112,7 +118,7 @@ static void draw(int n){
  if(page==0){
   const char*names[]={"TREINO LIVRE","GUIA DE DEDOS","ACADEMIA","TROFEUS","CONFIGURACOES","SAIR"};
   const char*sub[]={"Letras, palavras e frases no seu ritmo.","Aprenda a posicao correta de cada dedo.","Aulas curtas com progresso por etapas.","Sua galeria de conquistas.","Personalize as cores da interface.","Fechar o aplicativo com seguranca."};
-  txt(p,54,35,5,0x00F3F6FF,"PS3 TYPING MASTER");txt(p,58,83,2,accents[theme],"TREINAMENTO DE DIGITACAO / ABNT2");
+  txt_heading(p,54,35,5,0x00F3F6FF,"PS3 TYPING MASTER");txt(p,58,83,2,accents[theme],"TREINAMENTO DE DIGITACAO / ABNT2");
   rect(p,54,125,sw-108,2,0x0033445D);
   for(i=0;i<6;i++){panel(p,54,y+i*78,sw-108,65,i==selected);txt(p,82,y+10+i*78,3,i==selected?accents[theme]:0x00F3F6FF,names[i]);txt(p,420,y+22+i*78,1,0x008A9AB5,sub[i]);}
   panel(p,sw-320,32,265,72,0);snprintf(st,sizeof(st),"NIVEL %u  /  %u XP",level,xp);txt(p,sw-296,49,2,0x00D69AFF,st);txt(p,sw-296,78,1,0x008A9AB5,"PROGRESSO SALVO");
@@ -120,7 +126,7 @@ static void draw(int n){
   txt(p,58,sh-35,1,0x008A9AB5,"SETAS: NAVEGAR  ENTER/X: SELECIONAR  CIRCULO: VOLTAR  START: PAUSAR");
  }else if(page==1||page==3){
   int is_academy=(page==3);target=lessons[is_academy?(academy_step%5):0];
-  txt(p,52,30,4,0x00F3F6FF,is_academy?"ACADEMIA":"TREINO LIVRE");
+  txt_heading(p,52,30,4,0x00F3F6FF,is_academy?"ACADEMIA":"TREINO LIVRE");
   txt(p,55,78,2,accents[theme],is_academy?"DESAFIO POR ETAPAS":"PRATIQUE NO SEU RITMO");
   panel(p,52,122,sw-104,112,0);txt(p,78,143,2,0x008A9AB5,"TEXTO DO EXERCICIO");txt(p,78,180,4,0x00F3F6FF,target);
   panel(p,52,252,sw-104,206,1);txt(p,78,272,2,accents[theme],"SUA DIGITACAO");
@@ -133,20 +139,20 @@ static void draw(int n){
   {unsigned wpm=session_frames?(hits*720)/session_frames:0;snprintf(st,sizeof(st),"WPM: %u     COMBO: %u     XP: %u",wpm,combo,xp);txt(p,58,590,2,0x00D69AFF,st);}
   txt(p,58,sh-35,1,0x008A9AB5,"ENTER: PROXIMO TEXTO / REINICIAR  BACKSPACE: APAGAR  ESC/CIRCULO: VOLTAR");
  }else if(page==2){
-  txt(p,52,30,4,0x00F3F6FF,"GUIA DE DEDOS");txt(p,55,78,2,accents[theme],"MAPA DE POSICIONAMENTO ABNT2");
+  txt_heading(p,52,30,4,0x00F3F6FF,"GUIA DE DEDOS");txt(p,55,78,2,accents[theme],"MAPA DE POSICIONAMENTO ABNT2");
   panel(p,48,122,sw-96,470,0);txt(p,78,150,3,0x00F3F6FF,"POSICAO BASE DAS MAOS");
   {const u32 c[8]={0x00FF8A9B,0x00FFB45C,0x00F5D76E,0x005BE3A4,0x0000D7FF,0x007D9CFF,0x00B58CFF,0x00E18CFF};const char*l[8]={"MINIMO E","ANELAR E","MEDIO E","INDICADOR E","INDICADOR D","MEDIO D","ANELAR D","MINIMO D"};for(i=0;i<8;i++){int x=78+(i%4)*274;int yy=205+(i/4)*42;rect(p,x,yy,18,18,c[i]);txt(p,x+28,yy+3,1,0x00F3F6FF,l[i]);}}
-  txt(p,78,310,2,accents[theme],"FILEIRA SUPERIOR");keyrow(p,110,345,"Q W E R T Y U I O P",3);
-  txt(p,78,405,2,accents[theme],"FILEIRA CENTRAL");keyrow(p,110,438,"A S D F G H J K L",3);
-  txt(p,78,498,2,accents[theme],"FILEIRA INFERIOR");keyrow(p,170,530,"Z X C V B N M",3);
+  txt_heading(p,78,310,2,accents[theme],"FILEIRA SUPERIOR");keyrow(p,110,345,"Q W E R T Y U I O P",3);
+  txt_heading(p,78,405,2,accents[theme],"FILEIRA CENTRAL");keyrow(p,110,438,"A S D F G H J K L",3);
+  txt_heading(p,78,498,2,accents[theme],"FILEIRA INFERIOR");keyrow(p,170,530,"Z X C V B N M",3);
   txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
  }else if(page==4){
-  txt(p,52,38,4,0x00F3F6FF,"TROFEUS");panel(p,52,145,sw-104,390,0);
+  txt_heading(p,52,38,4,0x00F3F6FF,"TROFEUS");panel(p,52,145,sw-104,390,0);
   txt(p,86,190,3,0x00D69AFF,"GALERIA DE CONQUISTAS");snprintf(st,sizeof(st),"CONQUISTAS: %u",trophies);txt(p,86,260,2,0x00F3F6FF,st);
   txt(p,86,320,2,0x008A9AB5,"BRONZE / PRATA / OURO / PLATINA");txt(p,86,380,2,0x008A9AB5,"COMPLETE AS AULAS PARA DESBLOQUEAR");
   txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
  }else if(page==5){
-  txt(p,52,38,4,0x00F3F6FF,"CONFIGURACOES");panel(p,52,145,sw-104,390,1);
+  txt_heading(p,52,38,4,0x00F3F6FF,"CONFIGURACOES");panel(p,52,145,sw-104,390,1);
   txt(p,86,190,3,accents[theme],"COR DE DESTAQUE");snprintf(st,sizeof(st),"TEMA ATUAL: %u / 4",theme+1);txt(p,86,255,2,0x00F3F6FF,st);
   txt(p,86,320,2,0x008A9AB5,"ENTER OU X: PROXIMA COR");txt(p,86,380,2,0x008A9AB5,"APLICADO IMEDIATAMENTE");
   txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
