@@ -280,7 +280,9 @@ static void blend_ft_bitmap(u32 *pixels, int width, int height, int x, int y,
     unsigned int sb = color & 255;
 
     for (row = 0; row < (int)bitmap->rows; row++) {
-        const unsigned char *src = bitmap->buffer + row * bitmap->pitch;
+        const unsigned char *src = bitmap->pitch >= 0
+            ? bitmap->buffer + row * bitmap->pitch
+            : bitmap->buffer + ((int)bitmap->rows - 1 - row) * (-bitmap->pitch);
         for (col = 0; col < (int)bitmap->width; col++) {
             int dx = x + col;
             int dy = y + row;
