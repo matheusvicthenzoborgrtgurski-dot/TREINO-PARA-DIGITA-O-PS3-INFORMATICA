@@ -17,10 +17,10 @@ BUILDDIR := build
 # Fontes-fonte ficam em data/fonts; package_files é a raiz do conteúdo do PKG.
 PKGFILES := package_files
 
-OFILES := source/main.o source/fb.o source/font.o
+OFILES := source/main.o source/fb.o source/font.o source/ui_image.o
 CFLAGS = -O2 -g -Wall -Wextra -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC) -I$(PORTLIBS)/include -I$(PORTLIBS)/include/freetype2
 LDFLAGS = $(MACHDEP) $(LIBPSL1GHT_LIB) -L$(PORTLIBS)/lib -Wl,-Map,$(TARGET).map
-LIBS := -lfreetype -lz -lgcm_sys -lrsx -lsysutil -lio -lrt -llv2 -lm
+LIBS := -lfreetype -lpng -lz -lgcm_sys -lrsx -lsysutil -lio -lrt -llv2 -lm
 
 include $(PSL1GHT)/ppu_rules
 export LD := $(CC)
