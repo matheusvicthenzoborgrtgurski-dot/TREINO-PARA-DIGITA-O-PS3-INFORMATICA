@@ -128,6 +128,22 @@ static void menu_panel(u32*p,int x,int y,int w,int h,int active){
   panel(p,x,y,w,h,0);
  }
 }
+/* Cartoes do painel: elevacao curta e brilho leve no foco. */
+static void dashboard_card(u32*p,int x,int y,int w,int h,int active,const char*title,const char*line1,const char*line2){
+ int pulse=(int)(ui_frame%40),lift;
+ if(pulse>20)pulse=40-pulse;
+ lift=active?(pulse/7):0;
+ panel(p,x,y-lift,w,h,active);
+ if(active){
+  rect(p,x+10,y-lift+5,w-20,2,accents[theme]);
+  rect(p,x+10,y-lift+h-7,w-20,1,0x004B7890);
+  rect(p,x+w-5,y-lift+12,2,h-24,accents[theme]);
+  rect(p,x+2,y-lift+2,2,h-4,accents[theme]);
+ }
+ txt(p,x+20,y-lift+20,2,active?accents[theme]:0x00D5DCEC,title);
+ txt(p,x+20,y-lift+58,1,0x00D5DCEC,line1);
+ txt(p,x+20,y-lift+81,1,0x008A9AB5,line2);
+}
 static void keyrow(u32*p,int x,int y,const char*s,int z){
  int i;for(i=0;s[i];i++){rect(p,x+i*z*8,y,z*7,z*7,0x002A3850);rect(p,x+i*z*8,y,z*7,2,accents[theme]);txt(p,x+i*z*8+2*z,y+z,z,0x00F3F6FF,(char[]){s[i],0});}
 }
@@ -174,23 +190,11 @@ static void draw(int n){
   txt(p,cx+24,143,3,accents[theme],"PRONTO PARA TREINAR?");
   txt(p,cx+24,184,2,0x00F3F6FF,"Evolua no seu ritmo e acompanhe seu progresso.");
   txt(p,cx+24,218,1,0x008A9AB5,"ESCOLHA UMA ATIVIDADE NO MENU OU NOS CARTOES ABAIXO");
-  /* Cartoes de acesso rapido */
-  panel(p,cx,282,cardw,112,selected==0);
-  txt(p,cx+20,302,2,accents[theme],"TREINO LIVRE");
-  txt(p,cx+20,340,1,0x00D5DCEC,"Letras, palavras e frases");
-  txt(p,cx+20,363,1,0x008A9AB5,"Pratique sem pressa");
-  panel(p,cx+cardw+22,282,cardw,112,selected==2);
-  txt(p,cx+cardw+42,302,2,accents[theme],"GUIA DE DEDOS");
-  txt(p,cx+cardw+42,340,1,0x00D5DCEC,"Posicao correta das maos");
-  txt(p,cx+cardw+42,363,1,0x008A9AB5,"Conheca cada fileira");
-  panel(p,cx,410,cardw,112,selected==1);
-  txt(p,cx+20,430,2,accents[theme],"ACADEMIA");
-  txt(p,cx+20,468,1,0x00D5DCEC,"Licoes por etapas");
-  txt(p,cx+20,491,1,0x008A9AB5,"Desbloqueie novos desafios");
-  panel(p,cx+cardw+22,410,cardw,112,selected==3);
-  txt(p,cx+cardw+42,430,2,accents[theme],"TROFEUS");
-  txt(p,cx+cardw+42,468,1,0x00D5DCEC,"Suas conquistas");
-  txt(p,cx+cardw+42,491,1,0x008A9AB5,"Acompanhe sua evolucao");
+  /* Cartoes de acesso rapido com animacao de foco */
+  dashboard_card(p,cx,282,cardw,112,selected==0,"TREINO LIVRE","Letras, palavras e frases","Pratique sem pressa");
+  dashboard_card(p,cx+cardw+22,282,cardw,112,selected==1,"GUIA DE DEDOS","Posicao correta das maos","Conheca cada fileira");
+  dashboard_card(p,cx,410,cardw,112,selected==2,"ACADEMIA","Licoes por etapas","Desbloqueie novos desafios");
+  dashboard_card(p,cx+cardw+22,410,cardw,112,selected==3,"TROFEUS","Suas conquistas","Acompanhe sua evolucao");
   /* Painel direito: perfil e progresso */
   int rx=sw-right+18,rw=right-36;
   panel(p,rx,118,rw,178,0);
@@ -297,8 +301,16 @@ static void poll_mouse(void){
  if(data.wheel<0&&page==0&&selected<5)selected++;
  if((mouse_buttons&1)&&!(old_buttons&1))mouse_click_action();
  if((mouse_buttons&2)&&!(old_buttons&2))mouse_back();
- if(page==0&&mouse_x>=18&&mouse_x<((sw/5<220)?202:((sw/5>300)?282:sw/5-18))&&mouse_y>=145&&mouse_y<145+6*55){
-  int idx=(mouse_y-145)/55;if(idx>=0&&idx<6)selected=idx;
+ if(page==0){
+  int side=sw/5;if(side<220)side=220;if(side>300)side=300;
+  int right=sw/5;if(right<220)right=220;if(right>300)right=300;
+  int cx=side+28,cw=sw-side-right-56,cardw=(cw-22)/2;
+  if(mouse_x>=18&&mouse_x<side-18&&mouse_y>=145&&mouse_y<145+6*55){
+   int idx=(mouse_y-145)/55;if(idx>=0&&idx<6)selected=idx;
+  }else if(mouse_x>=cx&&mouse_x<cx+cardw&&mouse_y>=282&&mouse_y<394)selected=0;
+  else if(mouse_x>=cx+cardw+22&&mouse_x<cx+cw&&mouse_y>=282&&mouse_y<394)selected=1;
+  else if(mouse_x>=cx&&mouse_x<cx+cardw&&mouse_y>=410&&mouse_y<522)selected=2;
+  else if(mouse_x>=cx+cardw+22&&mouse_x<cx+cw&&mouse_y>=410&&mouse_y<522)selected=3;
  }
 }
 static void init_kb(void){
