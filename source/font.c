@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include <ppu-types.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -7,20 +8,67 @@
 
 #define FONT_INTER_PATH "/dev_hdd0/game/TYPING01/USRDIR/fonts/Inter[opsz,wght].ttf"
 #define FONT_ORBITRON_PATH "/dev_hdd0/game/TYPING01/USRDIR/fonts/Orbitron[wght].ttf"
-#define FONT_INTER_FALLBACK "data/pkg/USRDIR/fonts/Inter[opsz,wght].ttf"
-#define FONT_ORBITRON_FALLBACK "data/pkg/USRDIR/fonts/Orbitron[wght].ttf"
+#define FONT_INTER_APPHOME "/app_home/USRDIR/fonts/Inter[opsz,wght].ttf"
+#define FONT_ORBITRON_APPHOME "/app_home/USRDIR/fonts/Orbitron[wght].ttf"
+#define FONT_INTER_ROOT "/dev_hdd0/game/TYPING01/USRDIR/Inter[opsz,wght].ttf"
+#define FONT_ORBITRON_ROOT "/dev_hdd0/game/TYPING01/USRDIR/Orbitron[wght].ttf"
 
 static FT_Library g_font_library = NULL;
 static FT_Face g_inter = NULL;
 static FT_Face g_orbitron = NULL;
 static int g_font_ready = 0;
+static FT_Byte *g_inter_data = NULL;
+static FT_Byte *g_orbitron_data = NULL;
 
-static FT_Error load_face(FT_Face *face, const char *installed, const char *fallback)
+static int load_face_memory(FT_Face *face, FT_Byte **storage,
+                            const char *path_a, const char *path_b,
+                            const char *path_c)
 {
-    FT_Error error = FT_New_Face(g_font_library, installed, 0, face);
-    if (error != 0)
-        error = FT_New_Face(g_font_library, fallback, 0, face);
-    return error;
+    const char *paths[3] = {path_a, path_b, path_c};
+    FILE *file = NULL;
+    long length;
+    size_t got;
+    int i;
+    FT_Error error;
+
+    for (i = 0; i < 3; ++i) {
+        file = fopen(paths[i], "rb");
+        if (file != NULL)
+            break;
+    }
+    if (file == NULL)
+        return -1;
+
+    if (fseek(file, 0, SEEK_END) != 0) {
+        fclose(file);
+        return -2;
+    }
+    length = ftell(file);
+    if (length <= 0 || fseek(file, 0, SEEK_SET) != 0) {
+        fclose(file);
+        return -3;
+    }
+
+    *storage = (FT_Byte *)malloc((size_t)length);
+    if (*storage == NULL) {
+        fclose(file);
+        return -4;
+    }
+    got = fread(*storage, 1, (size_t)length, file);
+    fclose(file);
+    if (got != (size_t)length) {
+        free(*storage);
+        *storage = NULL;
+        return -5;
+    }
+
+    error = FT_New_Memory_Face(g_font_library, *storage, (FT_Long)length, 0, face);
+    if (error != 0) {
+        free(*storage);
+        *storage = NULL;
+        return 1000 + (int)error;
+    }
+    return 0;
 }
 
 int font_runtime_init(void)
@@ -69,6 +117,14 @@ void font_runtime_shutdown(void)
     if (g_font_library != NULL) {
         (void)FT_Done_FreeType(g_font_library);
         g_font_library = NULL;
+    }
+    if (g_inter_data != NULL) {
+        free(g_inter_data);
+        g_inter_data = NULL;
+    }
+    if (g_orbitron_data != NULL) {
+        free(g_orbitron_data);
+        g_orbitron_data = NULL;
     }
     g_font_ready = 0;
 }
