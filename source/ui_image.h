@@ -15,5 +15,9 @@ void ui_image_free(UiImage *image);
 /* Alpha-blended, aspect-preserving cover draw (downscales large source art). */
 void ui_image_draw_cover(const UiImage *image, u32 *pixels,
                          int screen_width, int screen_height);
+/* Draw a PNG at a fixed position and size with alpha blending. */
+void ui_image_draw_at(const UiImage *image, u32 *pixels,
+                      int screen_width, int screen_height,
+                      int x, int y, int width, int height);
 
 #endif
