@@ -11,8 +11,8 @@
 FT_Face g_ft_face = NULL;
 static FT_Face g_active_face = NULL;
 
-#define FONT_INTER_PATH "/dev_hdd0/game/TYPING01/USRDIR/fonts/Inter-Regular.ttf"
-#define FONT_ORBITRON_PATH "/dev_hdd0/game/TYPING01/USRDIR/fonts/Orbitron[wght].ttf"
+#define FONT_INTER_PATH "/dev_hdd0/game/TYPING01_/USRDIR/fonts/Inter-Regular.ttf"
+#define FONT_ORBITRON_PATH "/dev_hdd0/game/TYPING01_/USRDIR/fonts/Orbitron[wght].ttf"
 #define FONT_INTER_APPHOME "/app_home/USRDIR/fonts/Inter-Regular.ttf"
 #define FONT_ORBITRON_APPHOME "/app_home/USRDIR/fonts/Orbitron[wght].ttf"
 #define FONT_INTER_APPHOME_ROOT "/app_home/fonts/Inter-Regular.ttf"
