@@ -71,7 +71,7 @@ static unsigned int total_keys=0,level=1,trophies=0,theme=0,academy_step=0;
 static unsigned int session_frames=0;
 static int font_status=-99;
 static unsigned int ui_frame=0;
-static int mouse_ok=0,mouse_x=640,mouse_y=360,mouse_buttons=0,mouse_visible=0;
+static int mouse_ok=0,mouse_x=640,mouse_y=360,mouse_buttons=0,mouse_visible=0,mouse_exit_requested=0;
 static const char *lessons[]={"ASDF JKL ASDF JKL","F J D K S L A ;","QWERTY UIOP QWERTY","THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG","A PRATICA CONSTANTE MELHORA SUA DIGITACAO"};
 static const u32 accents[]={0x005BE3D0,0x0000D7FF,0x00B58CFF,0x00FFB45C};
 static void save_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","wb");if(f){u32 d[6]={0x54595031,xp,level,trophies,theme,academy_step};(void)fwrite(d,sizeof(d),1,f);fclose(f);}}
@@ -188,6 +188,7 @@ static void draw(int n){
   txt(p,86,320,2,0x008A9AB5,"ENTER OU X: PROXIMA COR");txt(p,86,380,2,0x008A9AB5,"APLICADO IMEDIATAMENTE");
   txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
  }
+ if(page!=0){panel(p,sw-174,24,120,40,0);txt(p,sw-155,37,1,accents[theme],"VOLTAR");}
  if(paused){rect(p,sw/2-190,sh/2-55,380,110,0x00101A2B);rect(p,sw/2-190,sh/2-55,380,3,accents[theme]);txt(p,sw/2-90,sh/2-8,3,0x00F3F6FF,"PAUSADO");txt(p,sw/2-150,sh/2+25,1,0x008A9AB5,"START: CONTINUAR");}
  if(mouse_visible)draw_cursor(p);
  fb_present(n);
@@ -199,10 +200,10 @@ static void mouse_click_action(void){
   int idx=(mouse_y-190)/78;
   if(mouse_x>=54&&mouse_x<sw-54&&mouse_y>=190&&idx>=0&&idx<6&&mouse_y<190+6*78+65){
    selected=idx;
-   if(selected==5){save_progress();exit(0);}
+   if(selected==5){save_progress();mouse_exit_requested=1;}
    page=selected+1;paused=0;reset_session();
   }
- }else if(mouse_x<190&&mouse_y<86){mouse_back();}
+ }else if(mouse_x>=sw-180&&mouse_x<sw-40&&mouse_y>=18&&mouse_y<75){mouse_back();}
  else if(page==5&&mouse_y>=145&&mouse_y<535){theme=(theme+1)%4;save_progress();}
  else if((page==1||page==3)&&mouse_x>sw-180&&mouse_y<90){paused=!paused;}
 }
@@ -349,7 +350,7 @@ int main(void){
    if((now&16)&&!(last&16)){if(page==1||page==3)paused=!paused;else if(page==0){save_progress();run=0;}}last=now;
   }}
   if(!paused&&(page==1||page==3))session_frames++;
-  poll_kb();poll_mouse();sysUtilCheckCallback();ui_frame++;buf^=1;draw(buf);usleep(16000);
+  poll_kb();poll_mouse();if(mouse_exit_requested)run=0;sysUtilCheckCallback();ui_frame++;buf^=1;draw(buf);usleep(16000);
  }
  save_progress();font_runtime_shutdown();if(keyboard_ok)(void)ioKbEnd();if(mouse_ok)(void)ioMouseEnd();(void)ioPadEnd();fb_shutdown();return 0;
 }
