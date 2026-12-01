@@ -7,8 +7,10 @@
 #include <ppu-types.h>
 #include <io/pad.h>
 #include <io/kb.h>
+#include <io/mouse.h>
 #include <sysutil/sysutil.h>
 #include "fb.h"
+#include "font.h"
 
 static const char FONT_INDEX[] = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-.:/!?";
 
@@ -67,6 +69,9 @@ static char typed[512]; static unsigned short typed_xp[512]; static int typed_le
 static unsigned int hits=0,mistakes=0,xp=0,combo=0,best_combo=0;
 static unsigned int total_keys=0,level=1,trophies=0,theme=0,academy_step=0;
 static unsigned int session_frames=0;
+static int font_status=-99;
+static unsigned int ui_frame=0;
+static int mouse_ok=0,mouse_x=640,mouse_y=360,mouse_buttons=0,mouse_visible=0,mouse_exit_requested=0;
 static const char *lessons[]={"ASDF JKL ASDF JKL","F J D K S L A ;","QWERTY UIOP QWERTY","THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG","A PRATICA CONSTANTE MELHORA SUA DIGITACAO"};
 static const u32 accents[]={0x005BE3D0,0x0000D7FF,0x00B58CFF,0x00FFB45C};
 static void save_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","wb");if(f){u32 d[6]={0x54595031,xp,level,trophies,theme,academy_step};(void)fwrite(d,sizeof(d),1,f);fclose(f);}}
@@ -77,12 +82,26 @@ static void rect(u32*p,int x,int y,int w,int h,u32 c){
  int a,b;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>sw)w=sw-x;if(y+h>sh)h=sh-y;
  for(a=y;a<y+h;a++)for(b=x;b<x+w;b++)p[a*sw+b]=c;
 }
+static void txt_style(u32*p,int x,int y,int z,u32 c,const char*s,int heading){
+ int i,j,k,g;
+ unsigned int pixel_size=(unsigned int)(8+7*z);
+ if(font_runtime_ready() &&
+    font_draw_text(p,sw,sh,x,y,pixel_size,c,s,heading)>=0)
+  return;
+ /* Fallback bitmap: usado somente se os TTF nao carregarem. */
+ for(i=0;s[i];i++){char ch=(char)toupper((unsigned char)s[i]);
+  for(g=0;FONT_INDEX[g];g++)if(FONT_INDEX[g]==ch)break;
+  if(!FONT_INDEX[g]){x+=GLYPH_ADV*z;continue;}
+  for(j=0;j<7;j++)for(k=0;k<5;k++)
+   if(FONT_GLYPHS[g][j]&(1<<(4-k)))rect(p,x+k*z,y+j*z,z,z,c);
+  x+=GLYPH_ADV*z;
+ }
+}
 static void txt(u32*p,int x,int y,int z,u32 c,const char*s){
- int i,j,k,g;for(i=0;s[i];i++){char ch=(char)toupper((unsigned char)s[i]);
- for(g=0;FONT_INDEX[g];g++)if(FONT_INDEX[g]==ch)break;
- if(!FONT_INDEX[g]){x+=GLYPH_ADV*z;continue;}
- for(j=0;j<7;j++)for(k=0;k<5;k++)if(FONT_GLYPHS[g][j]&(1<<(4-k)))rect(p,x+k*z,y+j*z,z,z,c);
- x+=GLYPH_ADV*z;}
+ txt_style(p,x,y,z,c,s,0);
+}
+static void txt_heading(u32*p,int x,int y,int z,u32 c,const char*s){
+ txt_style(p,x,y,z,c,s,0);
 }
 
 static void panel(u32*p,int x,int y,int w,int h,int active){
@@ -91,25 +110,117 @@ static void panel(u32*p,int x,int y,int w,int h,int active){
  rect(p,x,y,2,h,0x00202D43);rect(p,x+w-2,y,2,h,0x00202D43);
  if(active)rect(p,x+2,y+2,4,h-4,accents[theme]);
 }
+/* Cartao de menu com foco mais evidente, sem alterar a navegacao. */
+static void menu_panel(u32*p,int x,int y,int w,int h,int active){
+ int pulse=(int)(ui_frame%48);
+ int lift=0;
+ if(pulse>24)pulse=48-pulse;
+ if(active){
+  /* Elevacao curta e brilho pulsante, animados sem alterar a navegacao. */
+  lift=pulse/12;
+  panel(p,x,y-lift,w,h,active);
+  rect(p,x+8,y-lift+5,w-16,1,accents[theme]);
+  rect(p,x+8,y-lift+h-6,w-16,1,0x004B7890);
+  rect(p,x+w-12,y-lift+18,2,29,accents[theme]);
+  rect(p,x+w-18,y-lift+24,2,17,0x004B7890);
+  rect(p,x+2,y-lift+2,2+(pulse/4),h-4,accents[theme]);
+ }else{
+  panel(p,x,y,w,h,0);
+ }
+}
+/* Cartoes do painel: elevacao curta e brilho leve no foco. */
+static void dashboard_card(u32*p,int x,int y,int w,int h,int active,const char*title,const char*line1,const char*line2){
+ int pulse=(int)(ui_frame%40),lift;
+ if(pulse>20)pulse=40-pulse;
+ lift=active?(pulse/7):0;
+ panel(p,x,y-lift,w,h,active);
+ if(active){
+  rect(p,x+10,y-lift+5,w-20,2,accents[theme]);
+  rect(p,x+10,y-lift+h-7,w-20,1,0x004B7890);
+  rect(p,x+w-5,y-lift+12,2,h-24,accents[theme]);
+  rect(p,x+2,y-lift+2,2,h-4,accents[theme]);
+ }
+ txt(p,x+20,y-lift+20,2,active?accents[theme]:0x00D5DCEC,title);
+ txt(p,x+20,y-lift+58,1,0x00D5DCEC,line1);
+ txt(p,x+20,y-lift+81,1,0x008A9AB5,line2);
+}
 static void keyrow(u32*p,int x,int y,const char*s,int z){
  int i;for(i=0;s[i];i++){rect(p,x+i*z*8,y,z*7,z*7,0x002A3850);rect(p,x+i*z*8,y,z*7,2,accents[theme]);txt(p,x+i*z*8+2*z,y+z,z,0x00F3F6FF,(char[]){s[i],0});}
 }
+static void draw_cursor(u32*p){
+ int x=mouse_x,y=mouse_y,k;
+ /* Cursor compacto, com contorno escuro para contraste. */
+ for(k=0;k<13;k++){
+  int yy=y+k;
+  int w=(k<8)?1+(k/2):5-(k-8);
+  if(yy>=0&&yy<sh){rect(p,x+k/2,yy,w+2,1,0x00000000);rect(p,x+k/2+1,yy,w,1,0x00F3F6FF);}
+ }
+ rect(p,x+4,y+10,5,2,0x00070B16);
+}
 static void draw(int n){
- u32*p=fb_buffer_ptr(n);int i,y=190;char st[96];const char*target;
+ u32*p=fb_buffer_ptr(n);int i,y=190;char st[96];const char*target;int fs_a=-1,fs_b=-1,fs_c=-1;
  if(!p)return;
  for(i=0;i<sh;i++){u32 v=(u32)(i*7/(sh?sh:1));rect(p,0,i,sw,1,0x00070B16u+(v<<16)+(v<<8)+(v/2));}
  rect(p,0,0,sw,7,0x009B62FF);rect(p,0,7,sw,2,0x003A285A);
  if(page==0){
-  const char*names[]={"TREINO LIVRE","GUIA DE DEDOS","ACADEMIA","TROFEUS","CONFIGURACOES","SAIR"};
-  const char*sub[]={"Letras, palavras e frases no seu ritmo.","Aprenda a posicao correta de cada dedo.","Aulas curtas com progresso por etapas.","Sua galeria de conquistas.","Personalize as cores da interface.","Fechar o aplicativo com seguranca."};
-  txt(p,54,35,5,0x00F3F6FF,"PS3 TYPING MASTER");txt(p,58,83,2,accents[theme],"TREINAMENTO DE DIGITACAO / ABNT2");
-  rect(p,54,125,sw-108,2,0x0033445D);
-  for(i=0;i<6;i++){panel(p,54,y+i*78,sw-108,65,i==selected);txt(p,82,y+10+i*78,3,i==selected?accents[theme]:0x00F3F6FF,names[i]);txt(p,420,y+22+i*78,1,0x008A9AB5,sub[i]);}
-  panel(p,sw-320,32,265,72,0);snprintf(st,sizeof(st),"NIVEL %u  /  %u XP",level,xp);txt(p,sw-296,49,2,0x00D69AFF,st);txt(p,sw-296,78,1,0x008A9AB5,"PROGRESSO SALVO");
-  txt(p,58,sh-35,1,0x008A9AB5,"SETAS: NAVEGAR  ENTER/X: SELECIONAR  CIRCULO: VOLTAR  START: PAUSAR");
+  const char*names[]={"INICIO","TREINO LIVRE","GUIA DE DEDOS","ACADEMIA","TROFEUS","CONFIGURACOES","SAIR"};
+  const char*sub[]={"Visao geral do seu treinamento","Pratique letras, palavras e frases","Veja o posicionamento das maos","Avance pelas licoes por etapas","Acompanhe suas conquistas","Personalize a aparencia"};
+  int side=sw/5; if(side<220)side=220; if(side>300)side=300;
+  int right=sw/5; if(right<220)right=220; if(right>300)right=300;
+  int cx=side+28,cw=sw-side-right-56;
+  int cardw=(cw-22)/2;
+  int nav_y=145,nav_h=55;
+  /* Barra lateral fixa */
+  rect(p,0,0,side,sh,0x00100D1B);
+  rect(p,side-2,0,2,sh,0x003A285A);
+  txt_heading(p,28,34,3,0x00F3F6FF,"TYPING");
+  txt(p,30,70,1,accents[theme],"MASTER / PS3");
+  rect(p,24,108,side-48,2,0x0033445D);
+  for(i=0;i<6;i++){
+   int yy=nav_y+i*nav_h;
+   menu_panel(p,18,yy,side-36,46,i==selected);
+   txt(p,38,yy+14,2,i==selected?accents[theme]:0x00D5DCEC,names[i+1]);
+  }
+  rect(p,24,sh-76,side-48,1,0x0033445D);
+  txt(p,30,sh-54,1,0x008A9AB5,"START: PAUSAR");
+  /* Cabecalho e painel central */
+  txt_heading(p,cx,35,4,0x00F3F6FF,"PAINEL INICIAL");
+  txt(p,cx,82,1,0x008A9AB5,"BEM-VINDO AO SEU ESPACO DE TREINAMENTO");
+  panel(p,cx,118,cw,142,1);
+  txt(p,cx+24,143,3,accents[theme],"PRONTO PARA TREINAR?");
+  txt(p,cx+24,184,2,0x00F3F6FF,"Evolua no seu ritmo e acompanhe seu progresso.");
+  txt(p,cx+24,218,1,0x008A9AB5,"ESCOLHA UMA ATIVIDADE NO MENU OU NOS CARTOES ABAIXO");
+  /* Cartoes de acesso rapido com animacao de foco */
+  dashboard_card(p,cx,282,cardw,112,selected==0,"TREINO LIVRE","Letras, palavras e frases","Pratique sem pressa");
+  dashboard_card(p,cx+cardw+22,282,cardw,112,selected==1,"GUIA DE DEDOS","Posicao correta das maos","Conheca cada fileira");
+  dashboard_card(p,cx,410,cardw,112,selected==2,"ACADEMIA","Licoes por etapas","Desbloqueie novos desafios");
+  dashboard_card(p,cx+cardw+22,410,cardw,112,selected==3,"TROFEUS","Suas conquistas","Acompanhe sua evolucao");
+  /* Painel direito: perfil e progresso */
+  int rx=sw-right+18,rw=right-36;
+  panel(p,rx,118,rw,178,0);
+  txt(p,rx+18,140,2,0x00F3F6FF,"SEU PERFIL");
+  rect(p,rx+18,176,42,42,0x003A285A);
+  txt(p,rx+30,190,2,accents[theme],"P");
+  txt(p,rx+72,180,1,0x00F3F6FF,"JOGADOR");
+  txt(p,rx+72,201,1,0x008A9AB5,"PS3 TYPING MASTER");
+  rect(p,rx+18,238,rw-36,1,0x0033445D);
+  snprintf(st,sizeof(st),"NIVEL %u",level);txt(p,rx+18,252,2,0x00D69AFF,st);
+  panel(p,rx,314,rw,150,0);
+  txt(p,rx+18,336,2,0x00F3F6FF,"PROGRESSO");
+  snprintf(st,sizeof(st),"%u XP",xp);txt(p,rx+18,376,3,0x00D69AFF,st);
+  snprintf(st,sizeof(st),"%u TROFEUS",trophies);txt(p,rx+18,418,1,0x008A9AB5,st);
+  rect(p,rx+18,443,rw-36,5,0x00202D43);
+  rect(p,rx+18,443,(int)((rw-36)*(xp%(level*100))/(level*100)),5,accents[theme]);
+  panel(p,rx,482,rw,70,0);
+  txt(p,rx+16,499,1,0x005BE3A4,"SALVAMENTO LOCAL");
+  txt(p,rx+16,522,1,0x008A9AB5,"PROGRESSO PRESERVADO");
+  /* Rodape com comandos do controle */
+  rect(p,side,sh-42,sw-side,1,0x0033445D);
+  txt(p,side+22,sh-27,1,0x008A9AB5,"SETAS: NAVEGAR   X/ENTER: ABRIR   CIRCULO: VOLTAR   START: PAUSAR");
+  if(font_status!=0){snprintf(st,sizeof(st),"FONTE ERRO %d",-font_status);txt(p,cx,sh-62,1,0x00FF8A9B,st);}
  }else if(page==1||page==3){
   int is_academy=(page==3);target=lessons[is_academy?(academy_step%5):0];
-  txt(p,52,30,4,0x00F3F6FF,is_academy?"ACADEMIA":"TREINO LIVRE");
+  txt_heading(p,52,30,4,0x00F3F6FF,is_academy?"ACADEMIA":"TREINO LIVRE");
   txt(p,55,78,2,accents[theme],is_academy?"DESAFIO POR ETAPAS":"PRATIQUE NO SEU RITMO");
   panel(p,52,122,sw-104,112,0);txt(p,78,143,2,0x008A9AB5,"TEXTO DO EXERCICIO");txt(p,78,180,4,0x00F3F6FF,target);
   panel(p,52,252,sw-104,206,1);txt(p,78,272,2,accents[theme],"SUA DIGITACAO");
@@ -122,28 +233,86 @@ static void draw(int n){
   {unsigned wpm=session_frames?(hits*720)/session_frames:0;snprintf(st,sizeof(st),"WPM: %u     COMBO: %u     XP: %u",wpm,combo,xp);txt(p,58,590,2,0x00D69AFF,st);}
   txt(p,58,sh-35,1,0x008A9AB5,"ENTER: PROXIMO TEXTO / REINICIAR  BACKSPACE: APAGAR  ESC/CIRCULO: VOLTAR");
  }else if(page==2){
-  txt(p,52,30,4,0x00F3F6FF,"GUIA DE DEDOS");txt(p,55,78,2,accents[theme],"MAPA DE POSICIONAMENTO ABNT2");
+  txt_heading(p,52,30,4,0x00F3F6FF,"GUIA DE DEDOS");txt(p,55,78,2,accents[theme],"MAPA DE POSICIONAMENTO ABNT2");
   panel(p,48,122,sw-96,470,0);txt(p,78,150,3,0x00F3F6FF,"POSICAO BASE DAS MAOS");
   {const u32 c[8]={0x00FF8A9B,0x00FFB45C,0x00F5D76E,0x005BE3A4,0x0000D7FF,0x007D9CFF,0x00B58CFF,0x00E18CFF};const char*l[8]={"MINIMO E","ANELAR E","MEDIO E","INDICADOR E","INDICADOR D","MEDIO D","ANELAR D","MINIMO D"};for(i=0;i<8;i++){int x=78+(i%4)*274;int yy=205+(i/4)*42;rect(p,x,yy,18,18,c[i]);txt(p,x+28,yy+3,1,0x00F3F6FF,l[i]);}}
-  txt(p,78,310,2,accents[theme],"FILEIRA SUPERIOR");keyrow(p,110,345,"Q W E R T Y U I O P",3);
-  txt(p,78,405,2,accents[theme],"FILEIRA CENTRAL");keyrow(p,110,438,"A S D F G H J K L",3);
-  txt(p,78,498,2,accents[theme],"FILEIRA INFERIOR");keyrow(p,170,530,"Z X C V B N M",3);
+  txt_heading(p,78,310,2,accents[theme],"FILEIRA SUPERIOR");keyrow(p,110,345,"Q W E R T Y U I O P",3);
+  txt_heading(p,78,405,2,accents[theme],"FILEIRA CENTRAL");keyrow(p,110,438,"A S D F G H J K L",3);
+  txt_heading(p,78,498,2,accents[theme],"FILEIRA INFERIOR");keyrow(p,170,530,"Z X C V B N M",3);
   txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
  }else if(page==4){
-  txt(p,52,38,4,0x00F3F6FF,"TROFEUS");panel(p,52,145,sw-104,390,0);
+  txt_heading(p,52,38,4,0x00F3F6FF,"TROFEUS");panel(p,52,145,sw-104,390,0);
   txt(p,86,190,3,0x00D69AFF,"GALERIA DE CONQUISTAS");snprintf(st,sizeof(st),"CONQUISTAS: %u",trophies);txt(p,86,260,2,0x00F3F6FF,st);
   txt(p,86,320,2,0x008A9AB5,"BRONZE / PRATA / OURO / PLATINA");txt(p,86,380,2,0x008A9AB5,"COMPLETE AS AULAS PARA DESBLOQUEAR");
   txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
  }else if(page==5){
-  txt(p,52,38,4,0x00F3F6FF,"CONFIGURACOES");panel(p,52,145,sw-104,390,1);
+  txt_heading(p,52,38,4,0x00F3F6FF,"CONFIGURACOES");panel(p,52,145,sw-104,390,1);
   txt(p,86,190,3,accents[theme],"COR DE DESTAQUE");snprintf(st,sizeof(st),"TEMA ATUAL: %u / 4",theme+1);txt(p,86,255,2,0x00F3F6FF,st);
   txt(p,86,320,2,0x008A9AB5,"ENTER OU X: PROXIMA COR");txt(p,86,380,2,0x008A9AB5,"APLICADO IMEDIATAMENTE");
   txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
  }
+ if(page!=0){panel(p,sw-174,24,120,40,0);txt(p,sw-155,37,1,accents[theme],"VOLTAR");}
  if(paused){rect(p,sw/2-190,sh/2-55,380,110,0x00101A2B);rect(p,sw/2-190,sh/2-55,380,3,accents[theme]);txt(p,sw/2-90,sh/2-8,3,0x00F3F6FF,"PAUSADO");txt(p,sw/2-150,sh/2+25,1,0x008A9AB5,"START: CONTINUAR");}
+ if(mouse_visible)draw_cursor(p);
  fb_present(n);
 }
 static KbMapping kb_mapping[MAX_KB_PORT_NUM];
+static void mouse_back(void){if(page!=0){page=0;paused=0;reset_session();}}
+static void mouse_click_action(void){
+ if(page==0){
+  int side=sw/5;if(side<220)side=220;if(side>300)side=300;
+  int idx=(mouse_y-145)/55;
+  if(mouse_x>=18&&mouse_x<side-18&&mouse_y>=145&&idx>=0&&idx<6&&mouse_y<145+6*55){
+   selected=idx;
+   if(selected==5){save_progress();mouse_exit_requested=1;return;}
+   page=selected+1;paused=0;reset_session();
+  }
+  /* Cartoes centrais abrem a atividade correspondente. */
+  else{
+   int right=sw/5;if(right<220)right=220;if(right>300)right=300;
+   int cx=side+28,cw=sw-side-right-56,cardw=(cw-22)/2;
+   if(mouse_y>=282&&mouse_y<394&&mouse_x>=cx&&mouse_x<cx+cw){
+    if(mouse_x<cx+cardw){selected=0;page=1;}
+    else{selected=1;page=2;}
+    reset_session();
+   }else if(mouse_y>=410&&mouse_y<522&&mouse_x>=cx&&mouse_x<cx+cw){
+    if(mouse_x<cx+cardw){selected=2;page=3;}
+    else{selected=3;page=4;}
+    reset_session();
+   }
+  }
+ }else if(mouse_x>=sw-180&&mouse_x<sw-40&&mouse_y>=18&&mouse_y<75){mouse_back();}
+ else if(page==5&&mouse_y>=145&&mouse_y<535){theme=(theme+1)%4;save_progress();}
+ else if((page==1||page==3)&&mouse_x>sw-180&&mouse_y<90){paused=!paused;}
+}
+static void poll_mouse(void){
+ mouseInfo info;mouseData data;int old_buttons;
+ if(!mouse_ok)return;
+ memset(&info,0,sizeof(info));
+ if(ioMouseGetInfo(&info)!=0||!info.status[0]){mouse_visible=0;return;}
+ memset(&data,0,sizeof(data));
+ if(ioMouseGetData(0,&data)!=0)return;
+ mouse_visible=1;
+ mouse_x+=(int)data.x_axis*3;mouse_y+=(int)data.y_axis*3;
+ if(mouse_x<0)mouse_x=0;if(mouse_y<0)mouse_y=0;
+ if(mouse_x>sw-1)mouse_x=sw-1;if(mouse_y>sh-1)mouse_y=sh-1;
+ old_buttons=mouse_buttons;mouse_buttons=data.buttons;
+ if(data.wheel>0&&page==0&&selected>0)selected--;
+ if(data.wheel<0&&page==0&&selected<5)selected++;
+ if((mouse_buttons&1)&&!(old_buttons&1))mouse_click_action();
+ if((mouse_buttons&2)&&!(old_buttons&2))mouse_back();
+ if(page==0){
+  int side=sw/5;if(side<220)side=220;if(side>300)side=300;
+  int right=sw/5;if(right<220)right=220;if(right>300)right=300;
+  int cx=side+28,cw=sw-side-right-56,cardw=(cw-22)/2;
+  if(mouse_x>=18&&mouse_x<side-18&&mouse_y>=145&&mouse_y<145+6*55){
+   int idx=(mouse_y-145)/55;if(idx>=0&&idx<6)selected=idx;
+  }else if(mouse_x>=cx&&mouse_x<cx+cardw&&mouse_y>=282&&mouse_y<394)selected=0;
+  else if(mouse_x>=cx+cardw+22&&mouse_x<cx+cw&&mouse_y>=282&&mouse_y<394)selected=1;
+  else if(mouse_x>=cx&&mouse_x<cx+cardw&&mouse_y>=410&&mouse_y<522)selected=2;
+  else if(mouse_x>=cx+cardw+22&&mouse_x<cx+cw&&mouse_y>=410&&mouse_y<522)selected=3;
+ }
+}
 static void init_kb(void){
  u32 p;
  if(ioKbInit(MAX_KB_PORT_NUM)!=0)return;
@@ -256,7 +425,7 @@ static void poll_kb(void){
 }
 int main(void){
  u16 w=0,h=0;padInfo pi;padData pd;unsigned last=0,hold_circle=0;int buf=0,run=1;
- if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);load_progress();init_kb();draw(buf);
+ if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);load_progress();init_kb();mouse_ok=(ioMouseInit(1)==0);if(mouse_ok)(void)ioMouseClearBuf(0);font_status=font_runtime_init();draw(buf);
  while(run){memset(&pi,0,sizeof(pi));if(ioPadGetInfo(&pi)==0&&pi.status[0]){
   memset(&pd,0,sizeof(pd));if(ioPadGetData(0,&pd)==0&&pd.len>0){unsigned now=0;
    if(pd.BTN_UP)now|=1;if(pd.BTN_DOWN)now|=2;if(pd.BTN_CROSS)now|=4;if(pd.BTN_CIRCLE)now|=8;if(pd.BTN_START)now|=16;
@@ -267,7 +436,7 @@ int main(void){
    if((now&16)&&!(last&16)){if(page==1||page==3)paused=!paused;else if(page==0){save_progress();run=0;}}last=now;
   }}
   if(!paused&&(page==1||page==3))session_frames++;
-  poll_kb();sysUtilCheckCallback();buf^=1;draw(buf);usleep(16000);
+  poll_kb();poll_mouse();if(mouse_exit_requested)run=0;sysUtilCheckCallback();ui_frame++;buf^=1;draw(buf);usleep(16000);
  }
- save_progress();if(keyboard_ok)(void)ioKbEnd();(void)ioPadEnd();fb_shutdown();return 0;
+ save_progress();font_runtime_shutdown();if(keyboard_ok)(void)ioKbEnd();if(mouse_ok)(void)ioMouseEnd();(void)ioPadEnd();fb_shutdown();return 0;
 }

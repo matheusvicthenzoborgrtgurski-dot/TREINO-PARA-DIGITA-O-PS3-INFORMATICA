@@ -1,7 +1,7 @@
 name: Build PS3 TYPING MASTER PKG
 on:
   push:
-    branches: [main, feature/full-training-app]
+    branches: [main, feature/full-training-app, feature/menu-ui-stage1]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -37,6 +37,90 @@ jobs:
           tar xzf "$ARCHIVE" -C "$RUNNER_TEMP/ps3sdk"
           echo "PS3DEV=$RUNNER_TEMP/ps3sdk/ps3dev" >> "$GITHUB_ENV"
           echo "PSL1GHT=$RUNNER_TEMP/ps3sdk/ps3dev" >> "$GITHUB_ENV"
+      - name: Audit PPU font and image libraries
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PATH"
+          echo "PS3DEV=$PS3DEV"
+          echo "PPU compiler: $(command -v ppu-gcc || true)"
+          FT_INC="$PS3DEV/portlibs/ppu/include"
+          FT_LIB="$PS3DEV/portlibs/ppu/lib/libfreetype.a"
+          echo "Checking complete PPU FreeType headers and library..."
+          for path in \
+            "$FT_INC/ft2build.h" \
+            "$FT_INC/freetype2/freetype/config/ftheader.h" \
+            "$FT_INC/freetype2/freetype/freetype.h" \
+            "$FT_LIB" \
+            "$PS3DEV/portlibs/ppu/lib/libz.a"; do
+            if [ -e "$path" ]; then echo "FOUND: $path"; else echo "MISSING: $path"; fi
+          done
+          test -f "$FT_INC/ft2build.h"
+          test -f "$FT_INC/freetype2/freetype/config/ftheader.h"
+          test -f "$FT_INC/freetype2/freetype/freetype.h"
+          test -f "$FT_LIB"
+          echo "Checking PPU FreeType include/link..."
+          cat > "$RUNNER_TEMP/freetype_probe.c" <<'EOF'
+          #include <ft2build.h>
+          #include FT_FREETYPE_H
+          int main(void) {
+              FT_Library library = 0;
+              FT_Error error = FT_Init_FreeType(&library);
+              if (!error) FT_Done_FreeType(library);
+              return error;
+          }
+          EOF
+          ppu-gcc -I"$FT_INC" -I"$FT_INC/freetype2" \
+            "$RUNNER_TEMP/freetype_probe.c" -L"$PS3DEV/portlibs/ppu/lib" \
+            -lfreetype -lz -o "$RUNNER_TEMP/freetype_probe.elf"
+          echo "FreeType PPU probe compiled successfully."
+
+          echo "Checking PPU zlib headers and link..."
+          Z_INC="$PS3DEV/portlibs/ppu/include"
+          Z_LIB="$PS3DEV/portlibs/ppu/lib/libz.a"
+          test -f "$Z_INC/zlib.h"
+          test -f "$Z_LIB"
+          cat > "$RUNNER_TEMP/zlib_probe.c" <<'EOF'
+          #include <zlib.h>
+          int main(void) {
+              const char input[] = "PS3 TYPING MASTER";
+              unsigned char output[128];
+              uLongf output_size = sizeof(output);
+              return compress(output, &output_size,
+                              (const Bytef *)input, sizeof(input)) == Z_OK ? 0 : 1;
+          }
+          EOF
+          ppu-gcc -I"$Z_INC" "$RUNNER_TEMP/zlib_probe.c" -L"$PS3DEV/portlibs/ppu/lib" -lz -o "$RUNNER_TEMP/zlib_probe.elf"
+          echo "zlib PPU probe compiled successfully."
+
+          echo "Checking PPU libpng headers and link..."
+          PNG_INC="$PS3DEV/portlibs/ppu/include"
+          PNG_LIB="$PS3DEV/portlibs/ppu/lib/libpng.a"
+          for path in "$PNG_INC/png.h" "$PNG_LIB" "$Z_LIB"; do
+            if [ -f "$path" ]; then echo "FOUND: $path"; else echo "MISSING: $path"; fi
+          done
+          test -f "$PNG_INC/png.h"
+          test -f "$PNG_LIB"
+          cat > "$RUNNER_TEMP/png_probe.c" <<'EOF'
+          #include <png.h>
+          int main(void) {
+              return png_access_version_number() == 0 ? 1 : 0;
+          }
+          EOF
+          ppu-gcc -I"$PNG_INC" "$RUNNER_TEMP/png_probe.c" -L"$PS3DEV/portlibs/ppu/lib" -lpng -lz -o "$RUNNER_TEMP/png_probe.elf"
+          echo "libpng PPU probe compiled and linked successfully."
+
+          echo "Checking optional PS3 PNGDEC header..."
+          if [ -f "$PS3DEV/ppu/include/pngdec/pngdec.h" ]; then
+            echo "FOUND: $PS3DEV/ppu/include/pngdec/pngdec.h"
+            cat > "$RUNNER_TEMP/pngdec_probe.c" <<'EOF'
+          #include <pngdec/pngdec.h>
+          int main(void) { return 0; }
+          EOF
+            ppu-gcc -I"$PS3DEV/ppu/include" -c "$RUNNER_TEMP/pngdec_probe.c" -o "$RUNNER_TEMP/pngdec_probe.o"
+            echo "PNGDEC header compile probe succeeded (no link assumed)."
+          else
+            echo "PNGDEC header not present; app will use PPU libpng instead."
+          fi
       - name: Generate XMB icon
         run: |
           python3 -m pip install --user pillow
@@ -53,12 +137,26 @@ jobs:
           PY
       - name: Build and package
         run: make -j"$(nproc)" dist
-      - name: Inspect package
+      - name: Inspect debug package and verify bundled fonts
         run: |
           set -euo pipefail
-          ls -l dist
-          "$PS3DEV/bin/pkg" -l dist/PS3-TYPING-MASTER-debug.pkg
-          "$PS3DEV/bin/pkg" -l dist/PS3-TYPING-MASTER.pkg | head -n 12
+          test -s dist/PS3-TYPING-MASTER-debug.pkg
+          test -s dist/PS3-TYPING-MASTER.pkg
+          ls -lh dist
+          # O utilitário pkg lista o PKG debug normal; o pacote final NPDRM
+          # é validado pela existência/tamanho, pois o formato GNPDRM não é
+          # interpretado corretamente pelo modo de listagem do utilitário.
+          DEBUG_CONTENTS="$("$PS3DEV/bin/pkg" -l dist/PS3-TYPING-MASTER-debug.pkg)"
+          printf '%s\n' "$DEBUG_CONTENTS"
+          for asset in \
+            "USRDIR/fonts/Inter-Regular.ttf" \
+            "USRDIR/fonts/Orbitron[wght].ttf" \
+            "USRDIR/fonts/LICENSE.txt" \
+            "USRDIR/fonts/Orbitron-OFL.txt"; do
+            echo "Verifying $asset in debug PKG..."
+            printf '%s\n' "$DEBUG_CONTENTS" | grep -F "$asset"
+          done
+          echo "All bundled fonts are present in the debug PKG; both PKG files exist."
           cat dist/SHA256SUMS.txt
       - name: Upload PKG artifacts
         uses: actions/upload-artifact@v4
