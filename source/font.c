@@ -50,14 +50,14 @@ int font_runtime_init(void)
     error = (int)FT_Init_FreeType(&g_font_library);
     if (error != 0) {
         g_font_library = NULL;
-        printf("font: FT_Init_FreeType failed (%d)\\n", error);
+        printf("font: FT_Init_FreeType failed (%d)\n", error);
         return -(1000 + error);
     }
 
     error = load_face(&g_inter, FONT_INTER_PATH,
                       FONT_INTER_APPHOME, FONT_INTER_APPHOME_ROOT);
     if (error != 0) {
-        printf("font: Inter FT_New_Face failed (%d)\\n", error);
+        printf("font: Inter FT_New_Face failed (%d)\n", error);
         font_runtime_shutdown();
         return -(2000 + error);
     }
@@ -65,13 +65,13 @@ int font_runtime_init(void)
     error = load_face(&g_orbitron, FONT_ORBITRON_PATH,
                       FONT_ORBITRON_APPHOME, FONT_ORBITRON_APPHOME_ROOT);
     if (error != 0) {
-        printf("font: Orbitron FT_New_Face failed (%d)\\n", error);
+        printf("font: Orbitron FT_New_Face failed (%d)\n", error);
         font_runtime_shutdown();
         return -(3000 + error);
     }
 
     g_font_ready = 1;
-    printf("font: Inter and Orbitron TTF loaded with FT_New_Face\\n");
+    printf("font: Inter and Orbitron TTF loaded with FT_New_Face\n");
     return 0;
 }
 
