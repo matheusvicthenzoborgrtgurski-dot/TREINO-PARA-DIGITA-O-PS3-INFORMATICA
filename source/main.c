@@ -105,7 +105,7 @@ static void keyrow(u32*p,int x,int y,const char*s,int z){
  int i;for(i=0;s[i];i++){rect(p,x+i*z*8,y,z*7,z*7,0x002A3850);rect(p,x+i*z*8,y,z*7,2,accents[theme]);txt(p,x+i*z*8+2*z,y+z,z,0x00F3F6FF,(char[]){s[i],0});}
 }
 static void draw(int n){
- u32*p=fb_buffer_ptr(n);int i,y=190;char st[96];const char*target;
+ u32*p=fb_buffer_ptr(n);int i,y=190;char st[96];const char*target;int fs_a=-1,fs_b=-1,fs_c=-1;
  if(!p)return;
  for(i=0;i<sh;i++){u32 v=(u32)(i*7/(sh?sh:1));rect(p,0,i,sw,1,0x00070B16u+(v<<16)+(v<<8)+(v/2));}
  rect(p,0,0,sw,7,0x009B62FF);rect(p,0,7,sw,2,0x003A285A);
@@ -116,7 +116,7 @@ static void draw(int n){
   rect(p,54,125,sw-108,2,0x0033445D);
   for(i=0;i<6;i++){panel(p,54,y+i*78,sw-108,65,i==selected);txt(p,82,y+10+i*78,3,i==selected?accents[theme]:0x00F3F6FF,names[i]);txt(p,420,y+22+i*78,1,0x008A9AB5,sub[i]);}
   panel(p,sw-320,32,265,72,0);snprintf(st,sizeof(st),"NIVEL %u  /  %u XP",level,xp);txt(p,sw-296,49,2,0x00D69AFF,st);txt(p,sw-296,78,1,0x008A9AB5,"PROGRESSO SALVO");
-  if(font_status==0)txt(p,sw-300,112,1,0x005BE3A4,"FREETYPE: OK");else{snprintf(st,sizeof(st),"FONTE ERRO %d",-font_status);txt(p,sw-300,112,1,0x00FF8A9B,st);}
+  if(font_status==0)txt(p,sw-300,112,1,0x005BE3A4,"FREETYPE: OK");else{snprintf(st,sizeof(st),"FONTE ERRO %d",-font_status);txt(p,sw-300,112,1,0x00FF8A9B,st);font_runtime_open_results(&fs_a,&fs_b,&fs_c);snprintf(st,sizeof(st),"OPEN A:%08X B:%08X C:%08X",(unsigned)fs_a,(unsigned)fs_b,(unsigned)fs_c);txt(p,54,sh-58,1,0x00FFB45C,st);}
   txt(p,58,sh-35,1,0x008A9AB5,"SETAS: NAVEGAR  ENTER/X: SELECIONAR  CIRCULO: VOLTAR  START: PAUSAR");
  }else if(page==1||page==3){
   int is_academy=(page==3);target=lessons[is_academy?(academy_step%5):0];
