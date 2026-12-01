@@ -218,7 +218,7 @@ static void draw(int n){
   rect(p,side,sh-42,sw-side,1,0x0033445D);
   txt(p,side+22,sh-27,1,0x008A9AB5,"SETAS: NAVEGAR   X/ENTER: ABRIR   CIRCULO: VOLTAR   START: PAUSAR");
   if(font_status!=0){snprintf(st,sizeof(st),"FONTE ERRO %d",-font_status);txt(p,cx,sh-62,1,0x00FF8A9B,st);}
- }}else if(page==1||page==3){
+ }else if(page==1||page==3){
   int is_academy=(page==3);target=lessons[is_academy?(academy_step%5):0];
   txt_heading(p,52,30,4,0x00F3F6FF,is_academy?"ACADEMIA":"TREINO LIVRE");
   txt(p,55,78,2,accents[theme],is_academy?"DESAFIO POR ETAPAS":"PRATIQUE NO SEU RITMO");
