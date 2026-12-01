@@ -2,6 +2,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ppu-types.h>
+#include <sys/file.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include "font.h"
@@ -25,44 +26,55 @@ static int load_face_memory(FT_Face *face, FT_Byte **storage,
                             const char *path_c)
 {
     const char *paths[3] = {path_a, path_b, path_c};
-    FILE *file = NULL;
-    long length;
-    size_t got;
+    s32 fd = -1;
+    s32 fs_result;
+    u64 file_size = 0;
+    u64 position = 0;
+    u64 bytes_read = 0;
     int i;
     FT_Error error;
 
+    /*
+     * Use a interface LV2 do PSL1GHT diretamente.
+     * Evita depender da camada stdio para abrir arquivos do HDD do PS3.
+     */
     for (i = 0; i < 3; ++i) {
-        file = fopen(paths[i], "rb");
-        if (file != NULL)
+        fd = -1;
+        fs_result = sysLv2FsOpen(paths[i], 0, &fd, 0, NULL, 0);
+        if (fs_result == 0)
             break;
     }
-    if (file == NULL)
+    if (fd < 0)
         return 1;
 
-    if (fseek(file, 0, SEEK_END) != 0) {
-        fclose(file);
+    fs_result = sysLv2FsLSeek64(fd, 0, 2, &file_size);
+    if (fs_result != 0 || file_size == 0 || file_size > 16ULL * 1024ULL * 1024ULL) {
+        (void)sysLv2FsClose(fd);
         return 2;
     }
-    length = ftell(file);
-    if (length <= 0 || fseek(file, 0, SEEK_SET) != 0) {
-        fclose(file);
+
+    fs_result = sysLv2FsLSeek64(fd, 0, 0, &position);
+    if (fs_result != 0) {
+        (void)sysLv2FsClose(fd);
         return 3;
     }
 
-    *storage = (FT_Byte *)malloc((size_t)length);
+    *storage = (FT_Byte *)malloc((size_t)file_size);
     if (*storage == NULL) {
-        fclose(file);
+        (void)sysLv2FsClose(fd);
         return 4;
     }
-    got = fread(*storage, 1, (size_t)length, file);
-    fclose(file);
-    if (got != (size_t)length) {
+
+    fs_result = sysLv2FsRead(fd, *storage, file_size, &bytes_read);
+    (void)sysLv2FsClose(fd);
+    if (fs_result != 0 || bytes_read != file_size) {
         free(*storage);
         *storage = NULL;
         return 5;
     }
 
-    error = FT_New_Memory_Face(g_font_library, *storage, (FT_Long)length, 0, face);
+    error = FT_New_Memory_Face(g_font_library, *storage,
+                               (FT_Long)file_size, 0, face);
     if (error != 0) {
         free(*storage);
         *storage = NULL;
