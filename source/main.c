@@ -98,7 +98,7 @@ static void txt(u32*p,int x,int y,int z,u32 c,const char*s){
  txt_style(p,x,y,z,c,s,0);
 }
 static void txt_heading(u32*p,int x,int y,int z,u32 c,const char*s){
- txt_style(p,x,y,z,c,s,1);
+ txt_style(p,x,y,z,c,s,0);
 }
 
 static void panel(u32*p,int x,int y,int w,int h,int active){
