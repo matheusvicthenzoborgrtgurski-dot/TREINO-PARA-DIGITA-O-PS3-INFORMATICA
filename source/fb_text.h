@@ -270,6 +270,51 @@ static void blend_glyph(u32 *pixels, int width, int height, int x, int y,
     }
 }
 
+/* Draw a glyph directly when the bounded cache is full or the glyph is unusual. */
+static void blend_ft_bitmap(u32 *pixels, int width, int height, int x, int y,
+                            FT_Bitmap *bitmap, u32 color)
+{
+    int row, col;
+    unsigned int sr = (color >> 16) & 255;
+    unsigned int sg = (color >> 8) & 255;
+    unsigned int sb = color & 255;
+
+    for (row = 0; row < (int)bitmap->rows; row++) {
+        const unsigned char *src = bitmap->buffer + row * bitmap->pitch;
+        for (col = 0; col < (int)bitmap->width; col++) {
+            int dx = x + col;
+            int dy = y + row;
+            unsigned int alpha = 0;
+            u32 *dst;
+            unsigned int dr, dg, db;
+
+            if (dx < 0 || dy < 0 || dx >= width || dy >= height ||
+                dx < g_text_clip_x0 || dy < g_text_clip_y0 ||
+                dx >= g_text_clip_x1 || dy >= g_text_clip_y1)
+                continue;
+
+            if (bitmap->pixel_mode == FT_PIXEL_MODE_GRAY) {
+                alpha = src[col];
+                if (bitmap->num_grays > 1 && bitmap->num_grays != 256)
+                    alpha = alpha * 255U / (bitmap->num_grays - 1U);
+            } else if (bitmap->pixel_mode == FT_PIXEL_MODE_MONO) {
+                alpha = (src[col >> 3] & (0x80U >> (col & 7))) ? 255U : 0U;
+            }
+            if (alpha == 0)
+                continue;
+
+            dst = &pixels[(size_t)dy * width + dx];
+            dr = (*dst >> 16) & 255;
+            dg = (*dst >> 8) & 255;
+            db = *dst & 255;
+            dr = (sr * alpha + dr * (255 - alpha) + 127) / 255;
+            dg = (sg * alpha + dg * (255 - alpha) + 127) / 255;
+            db = (sb * alpha + db * (255 - alpha) + 127) / 255;
+            *dst = (dr << 16) | (dg << 8) | db;
+        }
+    }
+}
+
 /* Draw anti-aliased text using the loaded FreeType font. */
 int fb_freetype_draw_text(u32 *pixels, int width, int height, int x, int y,
                           int pixel_size, u32 color, const char *text)
@@ -299,15 +344,24 @@ int fb_freetype_draw_text(u32 *pixels, int width, int height, int x, int y,
         }
 
         g = glyph_get(pixel_size, (u32)codepoint);
-        if (g == NULL)
-            continue;
-
-        if (g->width > 0 && g->rows > 0)
-            blend_glyph(pixels, width, height, cursor_x + g->left,
-                        baseline - g->top, g_glyph_pool + g->offset,
-                        (int)g->width, (int)g->rows, color);
-
-        cursor_x += g->advance;
+        if (g != NULL) {
+            if (g->width > 0 && g->rows > 0)
+                blend_glyph(pixels, width, height, cursor_x + g->left,
+                            baseline - g->top, g_glyph_pool + g->offset,
+                            (int)g->width, (int)g->rows, color);
+            cursor_x += g->advance;
+        } else {
+            /* Cache cheio? Renderiza este glifo diretamente, sem perdê-lo. */
+            if (face_use_size(pixel_size) == 0 &&
+                FT_Load_Char(g_ft_face, (FT_ULong)codepoint, FT_LOAD_RENDER) == 0) {
+                FT_GlyphSlot slot = g_ft_face->glyph;
+                blend_ft_bitmap(pixels, width, height,
+                                cursor_x + slot->bitmap_left,
+                                baseline - slot->bitmap_top,
+                                &slot->bitmap, color);
+                cursor_x += (int)(slot->advance.x >> 6);
+            }
+        }
     }
 
     return cursor_x - x;
