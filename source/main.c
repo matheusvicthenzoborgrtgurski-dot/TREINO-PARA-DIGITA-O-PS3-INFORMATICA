@@ -11,6 +11,7 @@
 #include <sysutil/sysutil.h>
 #include "fb.h"
 #include "font.h"
+#include "ui_image.h"
 
 static const char FONT_INDEX[] = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-.:/!?";
 
@@ -70,6 +71,7 @@ static unsigned int hits=0,mistakes=0,xp=0,combo=0,best_combo=0;
 static unsigned int total_keys=0,level=1,trophies=0,theme=0,academy_step=0;
 static unsigned int session_frames=0;
 static int font_status=-99;
+static UiImage dashboard_background;
 static unsigned int ui_frame=0;
 static int mouse_ok=0,mouse_x=640,mouse_y=360,mouse_buttons=0,mouse_visible=0,mouse_exit_requested=0;
 static const char *lessons[]={"ASDF JKL ASDF JKL","F J D K S L A ;","QWERTY UIOP QWERTY","THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG","A PRATICA CONSTANTE MELHORA SUA DIGITACAO"};
@@ -77,6 +79,10 @@ static const u32 accents[]={0x005BE3D0,0x0000D7FF,0x00B58CFF,0x00FFB45C};
 static void save_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","wb");if(f){u32 d[6]={0x54595031,xp,level,trophies,theme,academy_step};(void)fwrite(d,sizeof(d),1,f);fclose(f);}}
 static void load_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","rb");u32 d[6];if(f){if(fread(d,sizeof(d),1,f)==1&&d[0]==0x54595031){xp=d[1];level=d[2]?d[2]:1;trophies=d[3];theme=d[4]%4;academy_step=d[5];}fclose(f);}}
 static void reset_session(void){typed_len=0;typed[0]=0;memset(typed_xp,0,sizeof(typed_xp));hits=mistakes=total_keys=combo=0;session_frames=0;}
+static void load_ui_assets(void){
+ if(ui_image_load(&dashboard_background,"/dev_hdd0/game/TYPING01_/USRDIR/ui/dashboard-bg.png")!=0)
+  (void)ui_image_load(&dashboard_background,"/dev_hdd0/game/TYPING01/USRDIR/ui/dashboard-bg.png");
+}
 
 static void rect(u32*p,int x,int y,int w,int h,u32 c){
  int a,b;if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}if(x+w>sw)w=sw-x;if(y+h>sh)h=sh-y;
@@ -161,6 +167,8 @@ static void draw(int n){
  u32*p=fb_buffer_ptr(n);int i,y=190;char st[96];const char*target;int fs_a=-1,fs_b=-1,fs_c=-1;
  if(!p)return;
  for(i=0;i<sh;i++){u32 v=(u32)(i*7/(sh?sh:1));rect(p,0,i,sw,1,0x00070B16u+(v<<16)+(v<<8)+(v/2));}
+ if(page==0 && dashboard_background.rgba!=NULL)
+  ui_image_draw_cover(&dashboard_background,p,sw,sh);
  rect(p,0,0,sw,7,0x009B62FF);rect(p,0,7,sw,2,0x003A285A);
  if(page==0){
   const char*names[]={"INICIO","TREINO LIVRE","GUIA DE DEDOS","ACADEMIA","TROFEUS","CONFIGURACOES","SAIR"};
@@ -425,7 +433,7 @@ static void poll_kb(void){
 }
 int main(void){
  u16 w=0,h=0;padInfo pi;padData pd;unsigned last=0,hold_circle=0;int buf=0,run=1;
- if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);load_progress();init_kb();mouse_ok=(ioMouseInit(1)==0);if(mouse_ok)(void)ioMouseClearBuf(0);font_status=font_runtime_init();draw(buf);
+ if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);load_progress();init_kb();mouse_ok=(ioMouseInit(1)==0);if(mouse_ok)(void)ioMouseClearBuf(0);font_status=font_runtime_init();load_ui_assets();draw(buf);
  while(run){memset(&pi,0,sizeof(pi));if(ioPadGetInfo(&pi)==0&&pi.status[0]){
   memset(&pd,0,sizeof(pd));if(ioPadGetData(0,&pd)==0&&pd.len>0){unsigned now=0;
    if(pd.BTN_UP)now|=1;if(pd.BTN_DOWN)now|=2;if(pd.BTN_CROSS)now|=4;if(pd.BTN_CIRCLE)now|=8;if(pd.BTN_START)now|=16;
@@ -438,5 +446,5 @@ int main(void){
   if(!paused&&(page==1||page==3))session_frames++;
   poll_kb();poll_mouse();if(mouse_exit_requested)run=0;sysUtilCheckCallback();ui_frame++;buf^=1;draw(buf);usleep(16000);
  }
- save_progress();font_runtime_shutdown();if(keyboard_ok)(void)ioKbEnd();if(mouse_ok)(void)ioMouseEnd();(void)ioPadEnd();fb_shutdown();return 0;
+ save_progress();ui_image_free(&dashboard_background);font_runtime_shutdown();if(keyboard_ok)(void)ioKbEnd();if(mouse_ok)(void)ioMouseEnd();(void)ioPadEnd();fb_shutdown();return 0;
 }
