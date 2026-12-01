@@ -160,7 +160,7 @@ int font_draw_text(unsigned int *pixels, int width, int height,
                    int x, int y, unsigned int pixel_size,
                    unsigned int color, const char *text, int heading)
 {
-    FT_Face face = heading ? g_orbitron : g_inter;
+    FT_Face face = (heading && g_orbitron != NULL) ? g_orbitron : g_inter;
     FT_UInt previous = 0;
     int start_x = x;
     const unsigned char *cursor;
