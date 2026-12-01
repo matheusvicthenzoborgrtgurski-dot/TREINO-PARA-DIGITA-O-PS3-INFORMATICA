@@ -149,3 +149,50 @@ void ui_image_draw_cover(const UiImage *image, u32 *pixels,
         }
     }
 }
+
+
+void ui_image_draw_at(const UiImage *image, u32 *pixels,
+                      int screen_width, int screen_height,
+                      int x, int y, int width, int height)
+{
+    int dx, dy;
+    if (image == NULL || image->rgba == NULL || pixels == NULL ||
+        screen_width <= 0 || screen_height <= 0 ||
+        width <= 0 || height <= 0)
+        return;
+
+    for (dy = 0; dy < height; ++dy) {
+        int py = y + dy;
+        u32 sy;
+        if (py < 0 || py >= screen_height)
+            continue;
+        sy = (u32)(((u64)dy * image->height) / (u32)height);
+        for (dx = 0; dx < width; ++dx) {
+            int px = x + dx;
+            u32 sx;
+            const unsigned char *src;
+            u32 *dst;
+            unsigned int a, r, g, b;
+            if (px < 0 || px >= screen_width)
+                continue;
+            sx = (u32)(((u64)dx * image->width) / (u32)width);
+            src = image->rgba + ((size_t)sy * image->width + sx) * 4;
+            a = src[3];
+            if (a == 0)
+                continue;
+            dst = &pixels[(size_t)py * (u32)screen_width + (u32)px];
+            if (a == 255) {
+                *dst = ((u32)src[0] << 16) |
+                       ((u32)src[1] << 8) | (u32)src[2];
+            } else {
+                r = (*dst >> 16) & 255;
+                g = (*dst >> 8) & 255;
+                b = *dst & 255;
+                r = (src[0] * a + r * (255 - a) + 127) / 255;
+                g = (src[1] * a + g * (255 - a) + 127) / 255;
+                b = (src[2] * a + b * (255 - a) + 127) / 255;
+                *dst = (r << 16) | (g << 8) | b;
+            }
+        }
+    }
+}
