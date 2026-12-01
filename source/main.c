@@ -7,6 +7,7 @@
 #include <ppu-types.h>
 #include <io/pad.h>
 #include <io/kb.h>
+#include <io/mouse.h>
 #include <sysutil/sysutil.h>
 #include "fb.h"
 #include "font.h"
@@ -70,6 +71,7 @@ static unsigned int total_keys=0,level=1,trophies=0,theme=0,academy_step=0;
 static unsigned int session_frames=0;
 static int font_status=-99;
 static unsigned int ui_frame=0;
+static int mouse_ok=0,mouse_x=640,mouse_y=360,mouse_buttons=0,mouse_visible=0;
 static const char *lessons[]={"ASDF JKL ASDF JKL","F J D K S L A ;","QWERTY UIOP QWERTY","THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG","A PRATICA CONSTANTE MELHORA SUA DIGITACAO"};
 static const u32 accents[]={0x005BE3D0,0x0000D7FF,0x00B58CFF,0x00FFB45C};
 static void save_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","wb");if(f){u32 d[6]={0x54595031,xp,level,trophies,theme,academy_step};(void)fwrite(d,sizeof(d),1,f);fclose(f);}}
@@ -129,6 +131,16 @@ static void menu_panel(u32*p,int x,int y,int w,int h,int active){
 static void keyrow(u32*p,int x,int y,const char*s,int z){
  int i;for(i=0;s[i];i++){rect(p,x+i*z*8,y,z*7,z*7,0x002A3850);rect(p,x+i*z*8,y,z*7,2,accents[theme]);txt(p,x+i*z*8+2*z,y+z,z,0x00F3F6FF,(char[]){s[i],0});}
 }
+static void draw_cursor(u32*p){
+ int x=mouse_x,y=mouse_y,k;
+ /* Cursor compacto, com contorno escuro para contraste. */
+ for(k=0;k<13;k++){
+  int yy=y+k;
+  int w=(k<8)?1+(k/2):5-(k-8);
+  if(yy>=0&&yy<sh){rect(p,x+k/2,yy,w+2,1,0x00000000);rect(p,x+k/2+1,yy,w,1,0x00F3F6FF);}
+ }
+ rect(p,x+4,y+10,5,2,0x00070B16);
+}
 static void draw(int n){
  u32*p=fb_buffer_ptr(n);int i,y=190;char st[96];const char*target;int fs_a=-1,fs_b=-1,fs_c=-1;
  if(!p)return;
@@ -177,9 +189,43 @@ static void draw(int n){
   txt(p,58,sh-35,1,0x008A9AB5,"CIRCULO: VOLTAR");
  }
  if(paused){rect(p,sw/2-190,sh/2-55,380,110,0x00101A2B);rect(p,sw/2-190,sh/2-55,380,3,accents[theme]);txt(p,sw/2-90,sh/2-8,3,0x00F3F6FF,"PAUSADO");txt(p,sw/2-150,sh/2+25,1,0x008A9AB5,"START: CONTINUAR");}
+ if(mouse_visible)draw_cursor(p);
  fb_present(n);
 }
 static KbMapping kb_mapping[MAX_KB_PORT_NUM];
+static void mouse_back(void){if(page!=0){page=0;paused=0;reset_session();}}
+static void mouse_click_action(void){
+ if(page==0){
+  int idx=(mouse_y-190)/78;
+  if(mouse_x>=54&&mouse_x<sw-54&&mouse_y>=190&&idx>=0&&idx<6&&mouse_y<190+6*78+65){
+   selected=idx;
+   if(selected==5){save_progress();exit(0);}
+   page=selected+1;paused=0;reset_session();
+  }
+ }else if(mouse_x<190&&mouse_y<86){mouse_back();}
+ else if(page==5&&mouse_y>=145&&mouse_y<535){theme=(theme+1)%4;save_progress();}
+ else if((page==1||page==3)&&mouse_x>sw-180&&mouse_y<90){paused=!paused;}
+}
+static void poll_mouse(void){
+ mouseInfo info;mouseData data;int old_buttons;
+ if(!mouse_ok)return;
+ memset(&info,0,sizeof(info));
+ if(ioMouseGetInfo(&info)!=0||!info.status[0]){mouse_visible=0;return;}
+ memset(&data,0,sizeof(data));
+ if(ioMouseGetData(0,&data)!=0)return;
+ mouse_visible=1;
+ mouse_x+=(int)data.x_axis*3;mouse_y+=(int)data.y_axis*3;
+ if(mouse_x<0)mouse_x=0;if(mouse_y<0)mouse_y=0;
+ if(mouse_x>sw-1)mouse_x=sw-1;if(mouse_y>sh-1)mouse_y=sh-1;
+ old_buttons=mouse_buttons;mouse_buttons=data.buttons;
+ if(data.wheel>0&&page==0&&selected>0)selected--;
+ if(data.wheel<0&&page==0&&selected<5)selected++;
+ if((mouse_buttons&1)&&!(old_buttons&1))mouse_click_action();
+ if((mouse_buttons&2)&&!(old_buttons&2))mouse_back();
+ if(page==0&&mouse_y>=190&&mouse_y<190+6*78+65&&mouse_x>=54&&mouse_x<sw-54){
+  int idx=(mouse_y-190)/78;if(idx>=0&&idx<6)selected=idx;
+ }
+}
 static void init_kb(void){
  u32 p;
  if(ioKbInit(MAX_KB_PORT_NUM)!=0)return;
@@ -292,7 +338,7 @@ static void poll_kb(void){
 }
 int main(void){
  u16 w=0,h=0;padInfo pi;padData pd;unsigned last=0,hold_circle=0;int buf=0,run=1;
- if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);load_progress();init_kb();font_status=font_runtime_init();draw(buf);
+ if(fb_init(&w,&h)!=0)return 1;sw=w;sh=h;(void)ioPadInit(1);load_progress();init_kb();mouse_ok=(ioMouseInit(1)==0);if(mouse_ok)(void)ioMouseClearBuf(0);font_status=font_runtime_init();draw(buf);
  while(run){memset(&pi,0,sizeof(pi));if(ioPadGetInfo(&pi)==0&&pi.status[0]){
   memset(&pd,0,sizeof(pd));if(ioPadGetData(0,&pd)==0&&pd.len>0){unsigned now=0;
    if(pd.BTN_UP)now|=1;if(pd.BTN_DOWN)now|=2;if(pd.BTN_CROSS)now|=4;if(pd.BTN_CIRCLE)now|=8;if(pd.BTN_START)now|=16;
@@ -303,7 +349,7 @@ int main(void){
    if((now&16)&&!(last&16)){if(page==1||page==3)paused=!paused;else if(page==0){save_progress();run=0;}}last=now;
   }}
   if(!paused&&(page==1||page==3))session_frames++;
-  poll_kb();sysUtilCheckCallback();ui_frame++;buf^=1;draw(buf);usleep(16000);
+  poll_kb();poll_mouse();sysUtilCheckCallback();ui_frame++;buf^=1;draw(buf);usleep(16000);
  }
- save_progress();font_runtime_shutdown();if(keyboard_ok)(void)ioKbEnd();(void)ioPadEnd();fb_shutdown();return 0;
+ save_progress();font_runtime_shutdown();if(keyboard_ok)(void)ioKbEnd();if(mouse_ok)(void)ioMouseEnd();(void)ioPadEnd();fb_shutdown();return 0;
 }
