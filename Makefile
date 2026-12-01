@@ -14,8 +14,8 @@ ICON0 := data/ICON0.PNG
 SFOXML := data/sfo.xml
 BUILDDIR := build
 
-# Arquivos copiados para USRDIR dentro do PKG.
-PKGFILES := data/package_files
+# Fontes-fonte ficam em data/fonts; package_files é a raiz do conteúdo do PKG.
+PKGFILES := package_files
 
 OFILES := source/main.o source/fb.o source/font.o
 CFLAGS = -O2 -g -Wall -Wextra -std=gnu99 -mcpu=cell $(MACHDEP) $(LIBPSL1GHT_INC) -I$(PORTLIBS)/include -I$(PORTLIBS)/include/freetype2
