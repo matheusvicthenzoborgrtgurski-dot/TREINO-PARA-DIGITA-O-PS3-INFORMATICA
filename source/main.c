@@ -69,6 +69,7 @@ static unsigned int hits=0,mistakes=0,xp=0,combo=0,best_combo=0;
 static unsigned int total_keys=0,level=1,trophies=0,theme=0,academy_step=0;
 static unsigned int session_frames=0;
 static int font_status=-99;
+static unsigned int ui_frame=0;
 static const char *lessons[]={"ASDF JKL ASDF JKL","F J D K S L A ;","QWERTY UIOP QWERTY","THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG","A PRATICA CONSTANTE MELHORA SUA DIGITACAO"};
 static const u32 accents[]={0x005BE3D0,0x0000D7FF,0x00B58CFF,0x00FFB45C};
 static void save_progress(void){FILE *f=fopen("/dev_hdd0/game/TYPING01/USRDIR/progress.dat","wb");if(f){u32 d[6]={0x54595031,xp,level,trophies,theme,academy_step};(void)fwrite(d,sizeof(d),1,f);fclose(f);}}
@@ -109,13 +110,20 @@ static void panel(u32*p,int x,int y,int w,int h,int active){
 }
 /* Cartao de menu com foco mais evidente, sem alterar a navegacao. */
 static void menu_panel(u32*p,int x,int y,int w,int h,int active){
- panel(p,x,y,w,h,active);
+ int pulse=(int)(ui_frame%48);
+ int lift=0;
+ if(pulse>24)pulse=48-pulse;
  if(active){
-  /* Contorno fino e trilhos internos na cor do tema atual. */
-  rect(p,x+8,y+5,w-16,1,accents[theme]);
-  rect(p,x+8,y+h-6,w-16,1,0x004B7890);
-  rect(p,x+w-12,y+18,2,29,accents[theme]);
-  rect(p,x+w-18,y+24,2,17,0x004B7890);
+  /* Elevacao curta e brilho pulsante, animados sem alterar a navegacao. */
+  lift=pulse/12;
+  panel(p,x,y-lift,w,h,active);
+  rect(p,x+8,y-lift+5,w-16,1,accents[theme]);
+  rect(p,x+8,y-lift+h-6,w-16,1,0x004B7890);
+  rect(p,x+w-12,y-lift+18,2,29,accents[theme]);
+  rect(p,x+w-18,y-lift+24,2,17,0x004B7890);
+  rect(p,x+2,y-lift+2,2+(pulse/4),h-4,accents[theme]);
+ }else{
+  panel(p,x,y,w,h,0);
  }
 }
 static void keyrow(u32*p,int x,int y,const char*s,int z){
@@ -295,7 +303,7 @@ int main(void){
    if((now&16)&&!(last&16)){if(page==1||page==3)paused=!paused;else if(page==0){save_progress();run=0;}}last=now;
   }}
   if(!paused&&(page==1||page==3))session_frames++;
-  poll_kb();sysUtilCheckCallback();buf^=1;draw(buf);usleep(16000);
+  poll_kb();sysUtilCheckCallback();ui_frame++;buf^=1;draw(buf);usleep(16000);
  }
  save_progress();font_runtime_shutdown();if(keyboard_ok)(void)ioKbEnd();(void)ioPadEnd();fb_shutdown();return 0;
 }
