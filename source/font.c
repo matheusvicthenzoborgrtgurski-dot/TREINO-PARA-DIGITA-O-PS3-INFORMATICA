@@ -18,6 +18,7 @@ static FT_Library g_font_library = NULL;
 static FT_Face g_inter = NULL;
 static FT_Face g_orbitron = NULL;
 static int g_font_ready = 0;
+static s32 g_open_results[3] = {-1, -1, -1};
 static FT_Byte *g_inter_data = NULL;
 static FT_Byte *g_orbitron_data = NULL;
 
@@ -41,6 +42,7 @@ static int load_face_memory(FT_Face *face, FT_Byte **storage,
     for (i = 0; i < 3; ++i) {
         fd = -1;
         fs_result = sysLv2FsOpen(paths[i], 0, &fd, 0, NULL, 0);
+        g_open_results[i] = fs_result;
         if (fs_result == 0)
             break;
     }
@@ -146,6 +148,13 @@ void font_runtime_shutdown(void)
 int font_runtime_ready(void)
 {
     return g_font_ready;
+}
+
+void font_runtime_open_results(int *a, int *b, int *c)
+{
+    if (a != NULL) *a = (int)g_open_results[0];
+    if (b != NULL) *b = (int)g_open_results[1];
+    if (c != NULL) *c = (int)g_open_results[2];
 }
 
 static unsigned int blend_channel(unsigned int dst, unsigned int src, unsigned int alpha)
